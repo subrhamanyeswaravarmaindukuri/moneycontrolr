@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getNormalizedSupabaseEnv } from "@/lib/security/supabase-config";
 import { Database } from "@/types/database.types";
 
 interface CookieToSet {
@@ -15,8 +16,9 @@ interface CookieToSet {
 export async function createClient() {
   const cookieStore = await cookies();
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder-project.supabase.co";
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
+  const { url, anonKey } = getNormalizedSupabaseEnv();
+  const supabaseUrl = url || "https://placeholder-project.supabase.co";
+  const supabaseAnonKey = anonKey || "placeholder-anon-key";
 
   return createServerClient<Database>(
     supabaseUrl,

@@ -1,5 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { hasConfiguredSupabaseEnv } from "@/lib/security/supabase-config";
+import { getNormalizedSupabaseEnv, hasConfiguredSupabaseEnv } from "@/lib/security/supabase-config";
 import {
   resolveTrustedOrigin,
   sanitizeRedirectPath,
@@ -68,8 +68,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const { url: supabaseUrl, anonKey: supabaseAnonKey } = getNormalizedSupabaseEnv();
     const supabase = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
       cookies: {
         getAll() {

@@ -170,6 +170,10 @@ assert.strictEqual(
   hasConfiguredSupabaseEnv("https://curqebmtfzsnnjonmllm.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.valid"),
   true
 );
+assert.strictEqual(
+  hasConfiguredSupabaseEnv('"https://curqebmtfzsnnjonmllm.supabase.co"', "'sb_publishable_valid_key_1234567890'"),
+  true
+);
 
 // 8. Robots protection includes private account & recovery paths when prod domain is set
 const prevSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;

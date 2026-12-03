@@ -9,6 +9,7 @@ import { SpendingHero } from "@/components/dashboard/spending-hero";
 import { MetricCards } from "@/components/dashboard/metric-cards";
 import { BudgetSplitCard } from "@/components/dashboard/budget-split-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
+import { RecurringBillsCard } from "@/components/dashboard/recurring-bills-card";
 import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,11 @@ export default async function DashboardPage() {
                   />
                 </div>
               </div>
+
+              {/* 4. Optional Fixed Recurring Bills Reserve (only shown when user has recurring bills) */}
+              {data.recurringOverview && data.recurringOverview.bills.length > 0 && (
+                <RecurringBillsCard overview={data.recurringOverview} />
+              )}
             </>
           )}
 

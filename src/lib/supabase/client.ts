@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { getNormalizedSupabaseEnv } from "@/lib/security/supabase-config";
 import { Database } from "@/types/database.types";
 
 /**
@@ -6,8 +7,9 @@ import { Database } from "@/types/database.types";
  * This client persists authentication state across page navigations in the browser.
  */
 export function createClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder-project.supabase.co";
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
+  const { url, anonKey } = getNormalizedSupabaseEnv();
+  const supabaseUrl = url || "https://placeholder-project.supabase.co";
+  const supabaseAnonKey = anonKey || "placeholder-anon-key";
 
   return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey);
 }

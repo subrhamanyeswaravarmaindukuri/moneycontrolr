@@ -547,3 +547,23 @@ This document tracks all meaningful architectural, engineering, and product deci
 
 ### 2. Why this approach was chosen
 - All additions are purely UI-level and strictly preserve existing financial math (`finance.ts`), database schemas, RLS policies, authentication flows, and public SEO pages.
+
+---
+
+## ADR 0015: Non-Breaking Fixed Recurring Bills Reserve Card on Dashboard (Step 2)
+- **Date**: 2026-12-03
+- **Status**: Accepted / Implemented (Local, Awaiting Deploy Approval)
+
+### 1. What was changed
+- **Pure Integer-Paise Recurring Overview Engine (`src/lib/calculations/recurring.ts`)**:
+  - Added `calculateRecurringOverview` to track active fixed monthly commitments (`recurring_expenses`), match bills already paid in the current billing cycle (`[Recurring Bill] <name>` note or matching category + exact paise amount, 1-to-1), and compute `upcomingUnpaidTotal`, `remainingAfterUpcomingBills`, and `discretionaryDailyLimit`.
+- **Shared Ordinal Helper (`src/lib/utils.ts`)**:
+  - Added `formatOrdinalDay` (`1st`, `2nd`, `3rd`, `11th`, `21st`, etc.) shared between `RecurringManager` and the Dashboard reserve card.
+- **Dashboard Context & UI (`src/lib/budget-context.ts`, `src/app/dashboard/actions.ts`, `src/components/dashboard/recurring-bills-card.tsx`, `src/app/dashboard/page.tsx`)**:
+  - Loaded `recurring_expenses` safely in `loadVerifiedBudgetContext` (gracefully returning `[]` if empty or unmigrated).
+  - Rendered `RecurringBillsCard` on `/dashboard` only when the user has recurring bills configured, showing Paid/Unpaid counts, upcoming reserved total, After-Bills Daily Limit, and 1-click **Mark Paid** action.
+- **Automated Tests (`tests/categories-and-recurring.test.ts`)**:
+  - Added assertions covering `calculateRecurringOverview` and `formatOrdinalDay`.
+
+### 2. Why this approach was chosen
+- Preserves 100% of existing `finance.ts` daily spending calculations (`SpendingHero` and `MetricCards` remain unchanged) and leaves the Dashboard completely untouched for users who have not configured recurring bills.

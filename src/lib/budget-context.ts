@@ -10,7 +10,7 @@ import {
 } from "@/lib/calculations/finance";
 import { classifyCategory } from "@/lib/calculations/analytics";
 import { getTodayYMD } from "@/lib/date";
-import type { Budget, Profile, Transaction } from "@/types/database.types";
+import type { Budget, Profile, RecurringExpense, Transaction } from "@/types/database.types";
 
 export interface VerifiedBudgetContext {
   user: {
@@ -22,6 +22,7 @@ export interface VerifiedBudgetContext {
   budget?: Budget;
   budgetPeriod?: BudgetPeriod;
   transactions: Transaction[];
+  recurringExpenses: RecurringExpense[];
   summary?: FinancialSummary;
   needsSpent: number;
   wantsSpent: number;
@@ -95,6 +96,7 @@ export async function loadVerifiedBudgetContext(): Promise<VerifiedBudgetContext
       },
       hasBudget: false,
       transactions: [],
+      recurringExpenses: [],
       needsSpent: 0,
       wantsSpent: 0,
     };
@@ -117,6 +119,21 @@ export async function loadVerifiedBudgetContext(): Promise<VerifiedBudgetContext
     .order("created_at", { ascending: false });
 
   const transactions = (transactionsData || []) as unknown as Transaction[];
+
+  // Fetch recurring bills gracefully (returns [] if migration not yet applied)
+  let recurringExpenses: RecurringExpense[] = [];
+  try {
+    const { data: recurringData, error: recurringErr } = await supabase
+      .from("recurring_expenses")
+      .select("*, category:categories(*)")
+      .eq("user_id", user.id)
+      .order("due_day", { ascending: true });
+    if (!recurringErr && recurringData) {
+      recurringExpenses = recurringData as unknown as RecurringExpense[];
+    }
+  } catch {
+    recurringExpenses = [];
+  }
 
   let totalExpensesPaise = 0;
   let totalIncomePaise = 0;
@@ -160,6 +177,7 @@ export async function loadVerifiedBudgetContext(): Promise<VerifiedBudgetContext
     budget,
     budgetPeriod,
     transactions,
+    recurringExpenses,
     summary,
     needsSpent: toRupees(needsSpentPaise),
     wantsSpent: toRupees(wantsSpentPaise),

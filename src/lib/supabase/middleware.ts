@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getNormalizedSupabaseEnv } from "@/lib/security/supabase-config";
 import { Database } from "@/types/database.types";
 
 interface CookieToSet {
@@ -18,8 +19,9 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder-project.supabase.co";
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
+  const { url, anonKey } = getNormalizedSupabaseEnv();
+  const supabaseUrl = url || "https://placeholder-project.supabase.co";
+  const supabaseAnonKey = anonKey || "placeholder-anon-key";
 
   // If placeholder, skip network call immediately
   if (supabaseUrl.includes("placeholder") || supabaseAnonKey.includes("placeholder")) {

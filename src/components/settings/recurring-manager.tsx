@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatOrdinalDay } from "@/lib/utils";
 import { Category, PaymentSource, RecurringExpense } from "@/types/database.types";
 import {
   createRecurringExpense,
@@ -33,21 +34,6 @@ const PAYMENT_SOURCES: { id: PaymentSource; label: string; icon: React.ElementTy
   { id: "bank_transfer", label: "Bank Transfer", icon: Landmark },
   { id: "other", label: "Other", icon: MoreHorizontal },
 ];
-
-function formatOrdinalDay(day: number): string {
-  const mod100 = day % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
-  switch (day % 10) {
-    case 1:
-      return `${day}st`;
-    case 2:
-      return `${day}nd`;
-    case 3:
-      return `${day}rd`;
-    default:
-      return `${day}th`;
-  }
-}
 
 interface RecurringManagerProps {
   initialRecurring: RecurringExpense[];
