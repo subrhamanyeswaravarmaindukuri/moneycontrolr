@@ -110,10 +110,10 @@ export default async function BudgetSummaryPage() {
 
             <Card variant="default" className="p-6 shadow-card border-border space-y-2">
               <span className="text-xs font-bold text-apptext-muted uppercase tracking-wider flex items-center gap-1.5">
-                <TrendingDown className="w-4 h-4 text-red-500" />
+                <TrendingDown className="w-4 h-4 text-status-danger" />
                 Total Spent This Cycle
               </span>
-              <p className="text-2xl sm:text-3xl font-black text-red-600">
+              <p className="text-2xl sm:text-3xl font-black text-status-danger">
                 ₹{summary.totalExpensesThisMonth.toLocaleString("en-IN")}
               </p>
               <p className="text-[11px] text-apptext-muted font-medium">
@@ -136,12 +136,12 @@ export default async function BudgetSummaryPage() {
 
             <Card variant="default" className="p-6 shadow-card border-border space-y-2">
               <span className="text-xs font-bold text-apptext-muted uppercase tracking-wider flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <TrendingUp className="w-4 h-4 text-status-success" />
                 Projected Savings
               </span>
               <p
                 className={`text-2xl sm:text-3xl font-black ${
-                  health.projectedEndBalance >= 0 ? "text-emerald-700" : "text-red-600"
+                  health.projectedEndBalance >= 0 ? "text-status-success" : "text-status-danger"
                 }`}
               >
                 ₹{health.projectedEndBalance.toLocaleString("en-IN")}
@@ -275,7 +275,7 @@ export default async function BudgetSummaryPage() {
                     className={`p-4 rounded-xl border text-xs leading-relaxed font-medium ${
                       budgetSpentPct <= timeProgressPct
                         ? "bg-primary-light/50 border-primary/30 text-primary"
-                        : "bg-amber-50 border-amber-300 text-amber-900"
+                        : "bg-status-warningLight/80 border-status-warning/30 text-status-warning"
                     }`}
                   >
                     {budgetSpentPct <= timeProgressPct ? (
@@ -287,7 +287,7 @@ export default async function BudgetSummaryPage() {
                       </div>
                     ) : (
                       <div className="flex items-start gap-2">
-                        <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                        <Clock className="w-4 h-4 shrink-0 mt-0.5 text-status-warning" />
                         <span>
                           <strong>Running hot:</strong> You have consumed {budgetSpentPct}% of your allowance, which is slightly ahead of the {timeProgressPct}% calendar mark. Follow your daily limit of ₹{summary.todaySpendingLimit} to balance out.
                         </span>
@@ -346,7 +346,7 @@ export default async function BudgetSummaryPage() {
                 <span className="text-[11px] font-bold text-apptext-muted uppercase tracking-wider block">
                   Wants Target
                 </span>
-                <span className="text-lg font-black text-amber-700">
+                <span className="text-lg font-black text-status-warning">
                   {budget.wants_percentage}% (₹{splits503020.wants.targetAmount.toLocaleString("en-IN")})
                 </span>
               </div>
@@ -355,7 +355,7 @@ export default async function BudgetSummaryPage() {
                 <span className="text-[11px] font-bold text-apptext-muted uppercase tracking-wider block">
                   Savings Target
                 </span>
-                <span className="text-lg font-black text-emerald-700">
+                <span className="text-lg font-black text-status-success">
                   {budget.savings_percentage}% (₹{splits503020.savings.targetAmount.toLocaleString("en-IN")})
                 </span>
               </div>

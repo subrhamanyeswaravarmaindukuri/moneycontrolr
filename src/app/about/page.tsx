@@ -58,7 +58,7 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <JsonLd
-        pageTitle={`${PAGE_TITLE} | MoneyControlr`}
+        pageTitle={PAGE_TITLE}
         pageDescription={PAGE_DESCRIPTION}
         pagePath="/about"
       />

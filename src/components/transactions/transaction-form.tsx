@@ -14,74 +14,20 @@ import {
   Transaction,
   TransactionType,
 } from "@/types/database.types";
+import { getCategoryIcon } from "@/lib/category-icons";
 import {
-  Utensils,
-  ShoppingBag,
-  Bus,
-  Receipt,
-  GraduationCap,
-  Film,
-  HeartPulse,
   MoreHorizontal,
-  Briefcase,
-  Award,
-  Clock,
-  Laptop,
-  PlusCircle,
-  HeartHandshake,
   CreditCard,
   Banknote,
   Smartphone,
   Landmark,
   Calendar,
   AlertCircle,
-  CheckCircle2,
   ArrowRight,
   Plus,
-  Coffee,
-  Pizza,
-  Shirt,
-  Home,
-  Wifi,
-  Car,
-  Fuel,
-  Dumbbell,
-  Book,
-  Gamepad,
-  Gift,
-  Sparkles,
 } from "lucide-react";
 import { createTransaction, updateTransaction } from "@/app/transactions/actions";
 import { CreateCategoryDialog } from "./create-category-dialog";
-
-const ICON_MAP: Record<string, React.ElementType> = {
-  Utensils,
-  ShoppingBag,
-  Bus,
-  Receipt,
-  GraduationCap,
-  Film,
-  HeartPulse,
-  MoreHorizontal,
-  Briefcase,
-  Award,
-  Clock,
-  Laptop,
-  PlusCircle,
-  HeartHandshake,
-  Coffee,
-  Pizza,
-  Shirt,
-  Home,
-  Wifi,
-  Car,
-  Fuel,
-  Dumbbell,
-  Book,
-  Gamepad,
-  Gift,
-  Sparkles,
-};
 
 const PAYMENT_SOURCES: { id: PaymentSource; label: string; icon: React.ElementType }[] = [
   { id: "upi", label: "UPI (GPay / PhonePe)", icon: Smartphone },
@@ -252,7 +198,7 @@ export function TransactionForm({
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {filteredCategories.map((cat) => {
-            const IconComponent = cat.icon ? ICON_MAP[cat.icon] || MoreHorizontal : MoreHorizontal;
+            const IconComponent = getCategoryIcon(cat.icon);
             const isSelected = categoryId === cat.id;
 
             return (

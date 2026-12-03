@@ -3,42 +3,17 @@
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CategorySpend } from "@/lib/calculations/analytics";
-import {
-  Utensils,
-  ShoppingBag,
-  Bus,
-  Receipt,
-  GraduationCap,
-  Film,
-  HeartPulse,
-  MoreHorizontal,
-  FolderOpen,
-} from "lucide-react";
+import { getCategoryIcon } from "@/lib/category-icons";
+import { FolderOpen } from "lucide-react";
 
 interface CategoryBreakdownCardProps {
   categories: CategorySpend[];
 }
 
 export function CategoryBreakdownCard({ categories }: CategoryBreakdownCardProps) {
-  const getIcon = (iconName: string) => {
-    switch (iconName) {
-      case "Utensils":
-        return <Utensils className="w-4 h-4" />;
-      case "ShoppingBag":
-        return <ShoppingBag className="w-4 h-4" />;
-      case "Bus":
-        return <Bus className="w-4 h-4" />;
-      case "Receipt":
-        return <Receipt className="w-4 h-4" />;
-      case "GraduationCap":
-        return <GraduationCap className="w-4 h-4" />;
-      case "Film":
-        return <Film className="w-4 h-4" />;
-      case "HeartPulse":
-        return <HeartPulse className="w-4 h-4" />;
-      default:
-        return <MoreHorizontal className="w-4 h-4" />;
-    }
+  const renderIcon = (iconName: string) => {
+    const Icon = getCategoryIcon(iconName);
+    return <Icon className="w-4 h-4" />;
   };
 
   if (categories.length === 0) {
@@ -78,7 +53,7 @@ export function CategoryBreakdownCard({ categories }: CategoryBreakdownCardProps
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0 shadow-xs"
                   style={{ backgroundColor: cat.categoryColor || "#145C43" }}
                 >
-                  {getIcon(cat.categoryIcon)}
+                  {renderIcon(cat.categoryIcon)}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -87,7 +62,7 @@ export function CategoryBreakdownCard({ categories }: CategoryBreakdownCardProps
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${
                         cat.classification === "needs"
                           ? "bg-primary-light text-primary"
-                          : "bg-amber-100 text-amber-800"
+                          : "bg-status-warningLight text-status-warning"
                       }`}
                     >
                       {cat.classification}

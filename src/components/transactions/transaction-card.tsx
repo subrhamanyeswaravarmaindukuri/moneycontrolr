@@ -4,42 +4,8 @@ import { useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Transaction } from "@/types/database.types";
-import {
-  Utensils,
-  ShoppingBag,
-  Bus,
-  Receipt,
-  GraduationCap,
-  Film,
-  HeartPulse,
-  MoreHorizontal,
-  Briefcase,
-  Award,
-  Clock,
-  Laptop,
-  PlusCircle,
-  HeartHandshake,
-  Trash2,
-  Edit2,
-  Calendar,
-} from "lucide-react";
-
-const ICON_MAP: Record<string, React.ElementType> = {
-  Utensils,
-  ShoppingBag,
-  Bus,
-  Receipt,
-  GraduationCap,
-  Film,
-  HeartPulse,
-  MoreHorizontal,
-  Briefcase,
-  Award,
-  Clock,
-  Laptop,
-  PlusCircle,
-  HeartHandshake,
-};
+import { getCategoryIcon } from "@/lib/category-icons";
+import { Trash2, Edit2 } from "lucide-react";
 
 interface TransactionCardProps {
   transaction: Transaction;
@@ -52,9 +18,7 @@ export function TransactionCard({
   onEdit,
   onDelete,
 }: TransactionCardProps) {
-  const IconComponent = transaction.category?.icon
-    ? ICON_MAP[transaction.category.icon] || MoreHorizontal
-    : MoreHorizontal;
+  const IconComponent = getCategoryIcon(transaction.category?.icon);
 
   const isExpense = transaction.type === "expense";
 

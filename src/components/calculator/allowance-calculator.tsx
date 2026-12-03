@@ -59,7 +59,7 @@ export function AllowanceCalculator() {
         <Card variant="flat" className="lg:col-span-7 p-6 sm:p-8 bg-surface border-border shadow-card space-y-6">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label htmlFor="allowance-input" className="text-sm font-bold text-apptext uppercase tracking-wider">
+              <label htmlFor="allowance-slider" className="text-sm font-bold text-apptext uppercase tracking-wider">
                 Monthly Allowance / Pocket Money
               </label>
               <span className="text-xl sm:text-2xl font-black text-primary">

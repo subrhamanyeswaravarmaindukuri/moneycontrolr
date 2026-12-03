@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,21 @@ const PAYMENT_SOURCES: { id: PaymentSource; label: string; icon: React.ElementTy
   { id: "other", label: "Other", icon: MoreHorizontal },
 ];
 
+function formatOrdinalDay(day: number): string {
+  const mod100 = day % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1:
+      return `${day}st`;
+    case 2:
+      return `${day}nd`;
+    case 3:
+      return `${day}rd`;
+    default:
+      return `${day}th`;
+  }
+}
+
 interface RecurringManagerProps {
   initialRecurring: RecurringExpense[];
   categories: Category[];
@@ -56,6 +71,17 @@ export function RecurringManager({ initialRecurring, categories }: RecurringMana
   const [isPending, startTransition] = useTransition();
 
   const expenseCategories = categories.filter((c) => c.type === "expense");
+
+  useEffect(() => {
+    setRecurringList(initialRecurring);
+  }, [initialRecurring]);
+
+  useEffect(() => {
+    if (!categoryId || !expenseCategories.some((c) => c.id === categoryId)) {
+      const firstExpenseId = expenseCategories[0]?.id || "";
+      if (firstExpenseId) setCategoryId(firstExpenseId);
+    }
+  }, [categories, categoryId, expenseCategories]);
 
   const totalMonthlyReserved = recurringList
     .filter((r) => r.is_active)
@@ -193,7 +219,7 @@ export function RecurringManager({ initialRecurring, categories }: RecurringMana
             >
               <div className="flex items-start sm:items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-primary-light text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                  {rec.due_day}th
+                  {formatOrdinalDay(rec.due_day)}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -322,8 +348,7 @@ export function RecurringManager({ initialRecurring, categories }: RecurringMana
                   >
                     {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                       <option key={d} value={d}>
-                        {d}
-                        {d === 1 ? "st" : d === 2 ? "nd" : d === 3 ? "rd" : "th"} of month
+                        {formatOrdinalDay(d)} of month
                       </option>
                     ))}
                   </select>
@@ -352,8 +377,8 @@ export function RecurringManager({ initialRecurring, categories }: RecurringMana
                 <label className="text-xs font-bold text-apptext uppercase tracking-wider">
                   Payment Method
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {PAYMENT_SOURCES.slice(0, 3).map((ps) => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {PAYMENT_SOURCES.map((ps) => {
                     const isSelected = paymentSource === ps.id;
                     return (
                       <button

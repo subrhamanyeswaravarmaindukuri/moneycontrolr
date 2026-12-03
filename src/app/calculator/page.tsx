@@ -73,7 +73,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
 
 export default function CalculatorPage() {
   const structuredData = buildFaqStructuredData({
-    pageTitle: `${PAGE_TITLE} | MoneyControlr`,
+    pageTitle: PAGE_TITLE,
     pageDescription: PAGE_DESCRIPTION,
     pagePath: "/calculator",
     faqs: FAQ_ITEMS,

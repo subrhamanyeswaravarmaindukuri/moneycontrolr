@@ -7,62 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Category, TransactionType } from "@/types/database.types";
 import { deleteCustomCategory } from "@/app/transactions/actions";
-import { CreateCategoryDialog, AVAILABLE_CATEGORY_ICONS } from "@/components/transactions/create-category-dialog";
+import { CreateCategoryDialog } from "@/components/transactions/create-category-dialog";
+import { getCategoryIcon } from "@/lib/category-icons";
 import {
   FolderPlus,
   Trash2,
   Lock,
   Plus,
-  Utensils,
-  Coffee,
-  Pizza,
-  ShoppingBag,
-  Shirt,
-  Home,
-  Wifi,
-  Bus,
-  Car,
-  Fuel,
-  Dumbbell,
-  GraduationCap,
-  Book,
-  Laptop,
-  Gamepad,
-  Film,
-  HeartPulse,
-  Gift,
-  Briefcase,
-  Sparkles,
-  MoreHorizontal,
-  Receipt,
-  HeartHandshake,
 } from "lucide-react";
-
-const ICON_MAP: Record<string, React.ElementType> = {
-  Utensils,
-  Coffee,
-  Pizza,
-  ShoppingBag,
-  Shirt,
-  Home,
-  Wifi,
-  Bus,
-  Car,
-  Fuel,
-  Dumbbell,
-  GraduationCap,
-  Book,
-  Laptop,
-  Gamepad,
-  Film,
-  HeartPulse,
-  Gift,
-  Briefcase,
-  Sparkles,
-  MoreHorizontal,
-  Receipt,
-  HeartHandshake,
-};
 
 interface CategoryManagerProps {
   initialCategories: Category[];
@@ -163,7 +115,7 @@ export function CategoryManager({ initialCategories }: CategoryManagerProps) {
       {/* Category List */}
       <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
         {filteredCategories.map((cat) => {
-          const IconComp = cat.icon ? ICON_MAP[cat.icon] || MoreHorizontal : MoreHorizontal;
+          const IconComp = getCategoryIcon(cat.icon);
           const isCustom = cat.user_id !== null;
           const isDeleting = deletingId === cat.id;
 

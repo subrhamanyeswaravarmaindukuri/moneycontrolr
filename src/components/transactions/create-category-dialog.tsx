@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -86,6 +86,13 @@ export function CreateCategoryDialog({
   const [selectedColor, setSelectedColor] = useState("#145C43");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (isOpen) {
+      setType(defaultType);
+      setError(null);
+    }
+  }, [isOpen, defaultType]);
 
   if (!isOpen) return null;
 

@@ -88,7 +88,7 @@ export function Rule503020Card({ splits }: Rule503020CardProps) {
         <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-status-warningLight text-status-warning flex items-center justify-center">
                 <Heart className="w-4 h-4" />
               </div>
               <div>
@@ -140,7 +140,7 @@ export function Rule503020Card({ splits }: Rule503020CardProps) {
         <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-status-successLight text-status-success flex items-center justify-center">
                 <PiggyBank className="w-4 h-4" />
               </div>
               <div>
@@ -157,7 +157,7 @@ export function Rule503020Card({ splits }: Rule503020CardProps) {
             <span className="text-apptext-muted font-medium">
               Target: <strong className="text-apptext">₹{savings.targetAmount.toLocaleString("en-IN")}</strong>
             </span>
-            <span className="font-bold text-emerald-700">
+            <span className="font-bold text-status-success">
               {savings.savingsRatePercentage}% preserved so far
             </span>
           </div>

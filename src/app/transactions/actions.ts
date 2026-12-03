@@ -416,18 +416,23 @@ export async function createCustomCategory(
     }
     const type = typeRaw as TransactionType;
 
-    const icon = iconRaw && typeof iconRaw === "string" ? iconRaw.trim() : "MoreHorizontal";
-    const color = colorRaw && typeof colorRaw === "string" ? colorRaw.trim() : "#145C43";
+    const iconRawTrimmed = iconRaw && typeof iconRaw === "string" ? iconRaw.trim() : "MoreHorizontal";
+    const icon = /^[A-Za-z0-9]{1,40}$/.test(iconRawTrimmed) ? iconRawTrimmed : "MoreHorizontal";
+    const colorRawTrimmed = colorRaw && typeof colorRaw === "string" ? colorRaw.trim() : "#145C43";
+    const color = /^#[0-9A-Fa-f]{6}$/.test(colorRawTrimmed) ? colorRawTrimmed : "#145C43";
 
     // Check for duplicate category name (case-insensitive) for this user or system
-    const { data: existing } = await supabase
+    const { data: existingCategories } = await supabase
       .from("categories")
       .select("id, name")
-      .eq("type", type)
-      .ilike("name", name)
-      .limit(1);
+      .eq("type", type);
 
-    if (existing && existing.length > 0) {
+    const normalizedName = name.toLowerCase();
+    const isDuplicate = (existingCategories || []).some(
+      (cat: { name: string }) => cat.name.trim().toLowerCase() === normalizedName
+    );
+
+    if (isDuplicate) {
       return { error: `A category named "${name}" already exists for ${type}s.` };
     }
 
@@ -604,7 +609,11 @@ export async function createRecurringExpense(
     const name = nameRaw.trim();
 
     const amountNum = Number(amountRaw);
-    if (isNaN(amountNum) || amountNum <= 0 || amountNum > 100000000) {
+    if (!Number.isFinite(amountNum) || amountNum <= 0 || amountNum > 100000000) {
+      return { error: "Please enter a valid amount greater than ₹0." };
+    }
+    const roundedAmount = toRupees(toPaise(amountNum));
+    if (roundedAmount <= 0) {
       return { error: "Please enter a valid amount greater than ₹0." };
     }
 
@@ -613,9 +622,24 @@ export async function createRecurringExpense(
     }
     const categoryId = categoryIdRaw.trim();
 
+    const { data: catData } = await supabase
+      .from("categories")
+      .select("id, user_id, type")
+      .eq("id", categoryId)
+      .maybeSingle();
+
+    const category = catData as { id: string; user_id: string | null; type: string } | null;
+    if (
+      !category ||
+      (category.user_id !== null && category.user_id !== user.id) ||
+      category.type !== "expense"
+    ) {
+      return { error: "Selected category is invalid or not an expense category." };
+    }
+
     const dueDayNum = Number(dueDayRaw || "1");
-    if (isNaN(dueDayNum) || dueDayNum < 1 || dueDayNum > 31) {
-      return { error: "Due day must be between 1 and 31." };
+    if (!Number.isInteger(dueDayNum) || dueDayNum < 1 || dueDayNum > 31) {
+      return { error: "Due day must be a whole day between 1 and 31." };
     }
 
     const paymentSource: PaymentSource =
@@ -630,7 +654,7 @@ export async function createRecurringExpense(
         user_id: user.id,
         category_id: categoryId,
         name,
-        amount: amountNum,
+        amount: roundedAmount,
         payment_source: paymentSource,
         due_day: dueDayNum,
         note,

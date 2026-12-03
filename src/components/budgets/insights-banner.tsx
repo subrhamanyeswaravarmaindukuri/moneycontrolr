@@ -29,9 +29,9 @@ export function InsightsBanner({ insights }: InsightsBannerProps) {
             bgClass = "bg-primary-light/50";
             icon = <CheckCircle2 className="w-4 h-4 text-primary" />;
           } else if (item.type === "warning") {
-            borderClass = "border-amber-300";
-            bgClass = "bg-amber-50/70";
-            icon = <AlertTriangle className="w-4 h-4 text-amber-600" />;
+            borderClass = "border-status-warning/30";
+            bgClass = "bg-status-warningLight/80";
+            icon = <AlertTriangle className="w-4 h-4 text-status-warning" />;
           }
 
           return (
