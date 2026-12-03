@@ -10,6 +10,7 @@ import { InsightsBanner } from "@/components/budgets/insights-banner";
 import { CategoryBreakdownCard } from "@/components/budgets/category-breakdown-card";
 import { Rule503020Card } from "@/components/budgets/rule-503020-card";
 import { WeeklyVelocityCard } from "@/components/budgets/weekly-velocity-card";
+import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Wallet, ArrowRight, BarChart3, PlusCircle } from "lucide-react";
@@ -115,6 +116,7 @@ export default async function BudgetsPage() {
 
         </div>
       </main>
+      <QuickAddFab />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { SpendingHero } from "@/components/dashboard/spending-hero";
 import { MetricCards } from "@/components/dashboard/metric-cards";
 import { BudgetSplitCard } from "@/components/dashboard/budget-split-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
+import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight, Wallet } from "lucide-react";
@@ -106,6 +107,7 @@ export default async function DashboardPage() {
 
         </div>
       </main>
+      <QuickAddFab />
     </div>
   );
 }

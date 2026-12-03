@@ -527,7 +527,23 @@ This document tracks all meaningful architectural, engineering, and product deci
 - Automated AI scanners (e.g. LLM URL evaluation heuristics) evaluate newly discovered domains using string matching (`moneycontrol` + `r`). Explicit on-page independence declarations, Schema disambiguation tags, and eliminating commercial "fintech" keywords provide undeniable proof of independent, non-impersonating operation.
 - Clarifying that MoneyControlr offers no stock tips, demat accounts, or bank credentials permanently insulates the brand from SEBI/Network18 scam advisories.
 
+---
 
+## ADR 0014: Bug-Fix Consolidation & Step 1 Fast 2-Tap Expense Entry
+- **Date**: 2026-12-03
+- **Status**: Accepted / Implemented
 
+### 1. What was changed
+- **Bug-Fix Consolidation (Commit `d46f930`, pushed to `origin/main`)**:
+  - Consolidated category icon lookup into `src/lib/category-icons.ts` across `TransactionCard`, `CategoryBreakdownCard`, `CategoryManager`, and `TransactionForm`.
+  - Fixed `CreateCategoryDialog` stale `defaultType` synchronization on open.
+  - Fixed ordinal due-day formatting (`1st`, `2nd`, `3rd`, `21st`, `22nd`, `23rd`, `31st`) and exposed all 5 payment methods in `RecurringManager`.
+  - Hardened `createRecurringExpense` (integer `due_day`, paise rounding, expense-category ownership/type validation) and `createCustomCategory` (hex color validation, icon validation, exact case-insensitive duplicate checking).
+  - Replaced hardcoded light-mode colors in `/budgets` and `/budgets/summary` with dark-mode-safe semantic CSS tokens.
+  - Removed redundant `| MoneyControlr` suffixes in JSON-LD titles and fixed `htmlFor` mismatch on `/calculator`.
+- **Step 1 — Fast 2-Tap Expense Entry (Local, Awaiting Deploy Approval)**:
+  - Upgraded `src/components/transactions/transaction-form.tsx` with integer-paise quick amount chips (`+₹20`, `+₹50`, `+₹100`, `+₹200`, `+₹500`), a `Clear` shortcut, `autoFocus` on new entries, and 1-tap student expense presets (`Chai / Snack ₹20`, `Canteen Meal ₹80`, `Auto / Metro ₹40`, `Printouts ₹30`) matching existing expense categories automatically.
+  - Created `src/components/layout/quick-add-fab.tsx` (mobile-only Floating Action Button linking to `/transactions/new`) and mounted it on `/dashboard`, `/transactions`, and `/budgets`.
 
-
+### 2. Why this approach was chosen
+- All additions are purely UI-level and strictly preserve existing financial math (`finance.ts`), database schemas, RLS policies, authentication flows, and public SEO pages.

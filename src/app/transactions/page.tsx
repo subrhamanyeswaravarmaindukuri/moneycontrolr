@@ -3,6 +3,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { NOINDEX_ROBOTS } from "@/lib/seo/metadata";
 import { requireVerifiedUser } from "@/lib/security/server-auth";
 import { TransactionsView } from "@/components/transactions/transactions-view";
+import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { getCategories, getTransactions } from "./actions";
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ export default async function TransactionsPage() {
           />
         </div>
       </main>
+      <QuickAddFab />
     </div>
   );
 }
