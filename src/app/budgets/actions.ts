@@ -7,9 +7,11 @@ import {
   calculate503020Progress,
   calculateWeeklyBreakdown,
   calculateFinancialHealth,
+  calculateDailySpendSeries,
   CategorySpend,
   BudgetSplits503020,
   WeeklySpendItem,
+  DailySpendPoint,
   FinancialHealth,
 } from "@/lib/calculations/analytics";
 import type { Budget } from "@/types/database.types";
@@ -26,6 +28,8 @@ export interface BudgetAnalyticsData {
   categoryBreakdown: CategorySpend[];
   splits503020?: BudgetSplits503020;
   weeklyBreakdown: WeeklySpendItem[];
+  dailyBreakdown: DailySpendPoint[];
+  baselineDailyLimit: number;
   health?: FinancialHealth;
 }
 
@@ -42,6 +46,8 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
       hasBudget: false,
       categoryBreakdown: [],
       weeklyBreakdown: [],
+      dailyBreakdown: [],
+      baselineDailyLimit: 0,
     };
   }
 
@@ -51,6 +57,15 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
     ctx.transactions,
     ctx.budgetPeriod.startDate,
     ctx.budgetPeriod.endDate
+  );
+  const baselineDailyLimit = Math.floor(
+    Number(ctx.budget.monthly_allowance) / Math.max(1, ctx.budgetPeriod.totalDays)
+  );
+  const dailyBreakdown = calculateDailySpendSeries(
+    ctx.transactions,
+    ctx.budgetPeriod.startDate,
+    ctx.budgetPeriod.endDate,
+    baselineDailyLimit
   );
   const health = calculateFinancialHealth(ctx.budget, ctx.summary, ctx.transactions);
 
@@ -62,6 +77,8 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
     categoryBreakdown,
     splits503020,
     weeklyBreakdown,
+    dailyBreakdown,
+    baselineDailyLimit,
     health,
   };
 }

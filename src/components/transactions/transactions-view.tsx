@@ -45,6 +45,11 @@ export function TransactionsView({
   const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+  const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "amount_desc" | "amount_asc">(
+    "date_desc"
+  );
 
   useEffect(() => {
     setTransactions(initialTransactions);
@@ -54,9 +59,29 @@ export function TransactionsView({
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null);
 
-  // Filter transactions
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      typeFilter !== "all" ||
+      categoryFilter !== "all" ||
+      paymentFilter !== "all" ||
+      dateFrom ||
+      dateTo ||
+      sortBy !== "date_desc"
+  );
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setTypeFilter("all");
+    setCategoryFilter("all");
+    setPaymentFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setSortBy("date_desc");
+  };
+
+  // Filter and sort transactions
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((tx) => {
+    const filtered = transactions.filter((tx) => {
       // 1. Search Query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -80,9 +105,33 @@ export function TransactionsView({
         return false;
       }
 
+      // 5. Date Range Filter (inclusive YYYY-MM-DD comparison)
+      if (dateFrom && tx.transaction_date < dateFrom) {
+        return false;
+      }
+      if (dateTo && tx.transaction_date > dateTo) {
+        return false;
+      }
+
       return true;
     });
-  }, [transactions, searchQuery, typeFilter, categoryFilter, paymentFilter]);
+
+    const sorted = filtered.slice();
+    sorted.sort((a, b) => {
+      if (sortBy === "date_asc") {
+        return a.transaction_date.localeCompare(b.transaction_date);
+      }
+      if (sortBy === "amount_desc") {
+        return toPaise(Number(b.amount)) - toPaise(Number(a.amount));
+      }
+      if (sortBy === "amount_asc") {
+        return toPaise(Number(a.amount)) - toPaise(Number(b.amount));
+      }
+      return b.transaction_date.localeCompare(a.transaction_date);
+    });
+
+    return sorted;
+  }, [transactions, searchQuery, typeFilter, categoryFilter, paymentFilter, dateFrom, dateTo, sortBy]);
 
   // Group transactions by date (integer paise accumulation)
   const groupedByDate = useMemo(() => {
@@ -300,11 +349,70 @@ export function TransactionsView({
             <option value="other">Other</option>
           </select>
         </div>
+
+        {/* Date Range & Sort Row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-apptext-muted">
+              <span>From</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                aria-label="Filter from date"
+                className="h-9 rounded-btn border border-border bg-background/50 px-2.5 text-xs font-semibold text-apptext focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              />
+            </label>
+
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-apptext-muted">
+              <span>To</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                aria-label="Filter to date"
+                className="h-9 rounded-btn border border-border bg-background/50 px-2.5 text-xs font-semibold text-apptext focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2.5 ml-auto">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-apptext-muted">
+              <ArrowUpDown className="w-3.5 h-3.5 text-primary" />
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as "date_desc" | "date_asc" | "amount_desc" | "amount_asc")
+                }
+                aria-label="Sort transactions"
+                className="h-9 rounded-btn border border-border bg-background/50 px-2.5 text-xs font-semibold text-apptext focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <option value="date_desc">Newest First</option>
+                <option value="date_asc">Oldest First</option>
+                <option value="amount_desc">Highest Amount</option>
+                <option value="amount_asc">Lowest Amount</option>
+              </select>
+            </label>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-9 px-3 text-xs font-bold"
+              >
+                <X className="w-3.5 h-3.5 mr-1" />
+                Reset
+              </Button>
+            )}
+          </div>
+        </div>
       </Card>
 
-      {/* 4. Grouped Transactions List */}
+      {/* 4. Grouped or Amount-Sorted Transactions List */}
       <div className="space-y-6">
-        {Object.keys(groupedByDate).length === 0 ? (
+        {filteredTransactions.length === 0 ? (
           /* Empty State */
           <Card variant="flat" className="p-10 text-center border-dashed border-border bg-surface/60 space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-primary-light flex items-center justify-center text-primary mx-auto">
@@ -312,8 +420,8 @@ export function TransactionsView({
             </div>
             <h3 className="text-base font-bold text-apptext">No transactions found</h3>
             <p className="text-xs sm:text-sm text-apptext-muted max-w-sm mx-auto">
-              {searchQuery || typeFilter !== "all" || categoryFilter !== "all"
-                ? "No transactions match your current filters. Try resetting your search."
+              {hasActiveFilters
+                ? "No transactions match your current filters. Try resetting your filters."
                 : "You haven't logged any expenses or income yet. Start by adding your first transaction!"}
             </p>
             <div className="pt-2">
@@ -325,6 +433,24 @@ export function TransactionsView({
               </Link>
             </div>
           </Card>
+        ) : sortBy === "amount_desc" || sortBy === "amount_asc" ? (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-1 text-xs font-bold text-apptext-muted">
+              <span>
+                Sorted by {sortBy === "amount_desc" ? "Highest Amount" : "Lowest Amount"} ({filteredTransactions.length})
+              </span>
+            </div>
+            <div className="space-y-2">
+              {filteredTransactions.map((tx) => (
+                <TransactionCard
+                  key={tx.id}
+                  transaction={tx}
+                  onEdit={(t) => setTransactionToEdit(t)}
+                  onDelete={(t) => setTransactionToDelete(t)}
+                />
+              ))}
+            </div>
+          </div>
         ) : (
           /* Date Groups */
           Object.entries(groupedByDate).map(([date, data]) => (

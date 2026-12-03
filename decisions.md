@@ -567,3 +567,22 @@ This document tracks all meaningful architectural, engineering, and product deci
 
 ### 2. Why this approach was chosen
 - Preserves 100% of existing `finance.ts` daily spending calculations (`SpendingHero` and `MetricCards` remain unchanged) and leaves the Dashboard completely untouched for users who have not configured recurring bills.
+
+---
+
+## ADR 0016: Transactions Date-Range/Sort Controls & Budgets Daily Spend Chart (Step 3)
+- **Date**: 2026-12-03
+- **Status**: Accepted / Implemented (Local, Awaiting Deploy Approval)
+
+### 1. What was changed
+- **Transactions Date-Range Filter & Sort (`src/components/transactions/transactions-view.tsx`)**:
+  - Added inclusive `From` (`dateFrom`) and `To` (`dateTo`) calendar filters, sort selector (`Newest First`, `Oldest First`, `Highest Amount`, `Lowest Amount` in integer paise), and a **Reset** button when filters are active.
+  - Amount-sorted modes display a clean flat sorted list while date-sorted modes preserve chronological date grouping; CSV export continues to export the exact filtered/sorted view.
+- **Daily Spend vs. Baseline Limit Chart (`src/lib/calculations/analytics.ts`, `src/app/budgets/actions.ts`, `src/components/budgets/daily-spend-chart-card.tsx`, `src/app/budgets/page.tsx`)**:
+  - Added `calculateDailySpendSeries` using `addDaysYMD` and integer-paise aggregation across every day of the active billing cycle.
+  - Built dark-mode-ready `DailySpendChartCard` with a dashed Baseline Daily Limit reference line, active day readout, and peak spend indicator.
+- **Automated Tests (`tests/analytics.test.ts`)**:
+  - Added test assertions covering `calculateDailySpendSeries`.
+
+### 2. Why this approach was chosen
+- Strictly additive UI and read-only analytics upgrades that preserve all existing auth, database, RLS, SEO, and core `finance.ts` behavior untouched.

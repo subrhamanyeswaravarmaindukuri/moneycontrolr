@@ -5,6 +5,7 @@ import {
   calculate503020Progress,
   calculateWeeklyBreakdown,
   calculateFinancialHealth,
+  calculateDailySpendSeries,
 } from "../src/lib/calculations/analytics.ts";
 import { calculateBudgetPeriod, calculateFinancialSummary } from "../src/lib/calculations/finance.ts";
 import type { Budget, Transaction } from "../src/types/database.types.ts";
@@ -140,6 +141,26 @@ const health = calculateFinancialHealth(mockBudget, summary, mockTransactions);
 assert(health.score >= 70, "Health score should be healthy for disciplined spending");
 assert(health.insights.length >= 2, "Should produce at least 2 actionable insights");
 console.log(`[PASS] Financial health engine computed score: ${health.score} (${health.rating})`);
+
+// 6. Daily Spend Series
+const dailySeries = calculateDailySpendSeries(
+  mockTransactions,
+  "2026-11-01",
+  "2026-11-30",
+  333,
+  "2026-11-10"
+);
+assert.strictEqual(dailySeries.length, 30);
+const nov3 = dailySeries.find((d) => d.date === "2026-11-03");
+const nov10 = dailySeries.find((d) => d.date === "2026-11-10");
+const nov18 = dailySeries.find((d) => d.date === "2026-11-18");
+assert.ok(nov3 && nov10 && nov18);
+assert.strictEqual(nov3.totalSpent, 1000);
+assert.strictEqual(nov3.isOverBaseline, true);
+assert.strictEqual(nov10.isToday, true);
+assert.strictEqual(nov10.totalSpent, 500);
+assert.strictEqual(nov18.isFuture, true);
+console.log("[PASS] Daily spend series aggregates integer-paise daily pacing cleanly");
 
 console.log("==========================================");
 console.log("ALL ANALYTICS TESTS PASSED (100%)");

@@ -10,6 +10,7 @@ import { InsightsBanner } from "@/components/budgets/insights-banner";
 import { CategoryBreakdownCard } from "@/components/budgets/category-breakdown-card";
 import { Rule503020Card } from "@/components/budgets/rule-503020-card";
 import { WeeklyVelocityCard } from "@/components/budgets/weekly-velocity-card";
+import { DailySpendChartCard } from "@/components/budgets/daily-spend-chart-card";
 import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,12 @@ export default async function BudgetsPage() {
 
               {/* 4. Weekly Chronological Velocity */}
               <WeeklyVelocityCard weeks={data.weeklyBreakdown} />
+
+              {/* 5. Daily Spend vs. Baseline Limit Chart */}
+              <DailySpendChartCard
+                days={data.dailyBreakdown}
+                baselineDailyLimit={data.baselineDailyLimit}
+              />
             </>
           )}
 

@@ -1,6 +1,6 @@
 import type { Budget, Transaction } from "@/types/database.types";
 import { type FinancialSummary, sumAmountsInPaise, toPaise, toRupees } from "./finance.ts";
-import { getTodayYMD, parseYMDToUTCDate } from "../date.ts";
+import { addDaysYMD, getTodayYMD, parseYMDToUTCDate } from "../date.ts";
 
 export interface CategorySpend {
   categoryId: string;
@@ -44,6 +44,16 @@ export interface WeeklySpendItem {
   dailyAverage: number;
   transactionCount: number;
   isCurrentWeek: boolean;
+}
+
+export interface DailySpendPoint {
+  date: string; // YYYY-MM-DD
+  dayNumber: number; // 1..31
+  totalSpent: number;
+  transactionCount: number;
+  isToday: boolean;
+  isFuture: boolean;
+  isOverBaseline: boolean;
 }
 
 export interface FinancialHealth {
@@ -414,4 +424,60 @@ export function calculateFinancialHealth(
     dailySpendingVelocity: dailyVelocity,
     insights,
   };
+}
+
+/**
+ * Aggregates daily expense spending across every day in the active billing cycle
+ * for visualizing spend pacing against the baseline daily limit.
+ */
+export function calculateDailySpendSeries(
+  transactions: Transaction[],
+  budgetStartDate: string,
+  budgetEndDate: string,
+  baselineDailyLimit: number,
+  todayOverride?: string
+): DailySpendPoint[] {
+  const startUtc = parseYMDToUTCDate(budgetStartDate);
+  const endUtc = parseYMDToUTCDate(budgetEndDate);
+  if (!startUtc || !endUtc || endUtc.getTime() < startUtc.getTime()) {
+    return [];
+  }
+
+  const todayYMD =
+    todayOverride && parseYMDToUTCDate(todayOverride) ? todayOverride : getTodayYMD();
+
+  const dailyBuckets = new Map<string, { paise: number; count: number }>();
+  for (const tx of transactions) {
+    if (tx.type !== "expense") continue;
+    const prev = dailyBuckets.get(tx.transaction_date) || { paise: 0, count: 0 };
+    prev.paise += toPaise(Number(tx.amount));
+    prev.count += 1;
+    dailyBuckets.set(tx.transaction_date, prev);
+  }
+
+  const totalDays = Math.min(
+    62,
+    Math.round((endUtc.getTime() - startUtc.getTime()) / 86_400_000) + 1
+  );
+  const baselinePaise = toPaise(Math.max(0, baselineDailyLimit));
+
+  const series: DailySpendPoint[] = [];
+  for (let i = 0; i < totalDays; i++) {
+    const date = addDaysYMD(budgetStartDate, i);
+    const bucket = dailyBuckets.get(date);
+    const spentPaise = bucket?.paise ?? 0;
+    const dayNumber = Number(date.split("-")[2]) || i + 1;
+
+    series.push({
+      date,
+      dayNumber,
+      totalSpent: toRupees(spentPaise),
+      transactionCount: bucket?.count ?? 0,
+      isToday: date === todayYMD,
+      isFuture: date > todayYMD,
+      isOverBaseline: baselinePaise > 0 && spentPaise > baselinePaise,
+    });
+  }
+
+  return series;
 }
