@@ -1,6 +1,7 @@
 "use server";
 
 import { loadVerifiedBudgetContext } from "@/lib/budget-context";
+import { createClient } from "@/lib/supabase/server";
 import type { FinancialSummary } from "@/lib/calculations/finance";
 import {
   calculateCategoryBreakdown,
@@ -14,7 +15,11 @@ import {
   DailySpendPoint,
   FinancialHealth,
 } from "@/lib/calculations/analytics";
-import type { Budget } from "@/types/database.types";
+import {
+  calculateMonthlyCycleHistory,
+  type MonthlyCycleRecord,
+} from "@/lib/calculations/cycle-history";
+import type { Budget, Transaction } from "@/types/database.types";
 
 export interface BudgetAnalyticsData {
   user: {
@@ -30,6 +35,7 @@ export interface BudgetAnalyticsData {
   weeklyBreakdown: WeeklySpendItem[];
   dailyBreakdown: DailySpendPoint[];
   baselineDailyLimit: number;
+  cycleHistory: MonthlyCycleRecord[];
   health?: FinancialHealth;
 }
 
@@ -48,6 +54,7 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
       weeklyBreakdown: [],
       dailyBreakdown: [],
       baselineDailyLimit: 0,
+      cycleHistory: [],
     };
   }
 
@@ -69,6 +76,42 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
   );
   const health = calculateFinancialHealth(ctx.budget, ctx.summary, ctx.transactions);
 
+  // Load up to 12 billing cycles for historical comparison without changing active calculations
+  let cycleHistory: MonthlyCycleRecord[] = [];
+  try {
+    const supabase = await createClient();
+    const { data: allBudgetsData } = await supabase
+      .from("budgets")
+      .select("*")
+      .eq("user_id", ctx.user.id)
+      .order("budget_start_date", { ascending: false })
+      .limit(12);
+
+    const allBudgets = (allBudgetsData || []) as unknown as Budget[];
+    if (allBudgets.length > 0) {
+      const earliestStart = allBudgets.reduce(
+        (min, b) => (b.budget_start_date < min ? b.budget_start_date : min),
+        allBudgets[0].budget_start_date
+      );
+      const latestEnd = allBudgets.reduce(
+        (max, b) => (b.budget_end_date > max ? b.budget_end_date : max),
+        allBudgets[0].budget_end_date
+      );
+
+      const { data: historyTxData } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("user_id", ctx.user.id)
+        .gte("transaction_date", earliestStart)
+        .lte("transaction_date", latestEnd);
+
+      const historyTxs = (historyTxData || []) as unknown as Transaction[];
+      cycleHistory = calculateMonthlyCycleHistory(allBudgets, historyTxs);
+    }
+  } catch {
+    cycleHistory = calculateMonthlyCycleHistory([ctx.budget], ctx.transactions);
+  }
+
   return {
     user: ctx.user,
     hasBudget: true,
@@ -79,6 +122,7 @@ export async function getBudgetAnalytics(): Promise<BudgetAnalyticsData | null> 
     weeklyBreakdown,
     dailyBreakdown,
     baselineDailyLimit,
+    cycleHistory,
     health,
   };
 }

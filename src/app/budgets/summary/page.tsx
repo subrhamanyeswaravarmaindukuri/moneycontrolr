@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { NOINDEX_ROBOTS } from "@/lib/seo/metadata";
 import { requireVerifiedUser } from "@/lib/security/server-auth";
 import { getBudgetAnalytics } from "../actions";
+import { CycleHistoryCard } from "@/components/budgets/cycle-history-card";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -361,6 +362,11 @@ export default async function BudgetSummaryPage() {
               </div>
             </div>
           </Card>
+
+          {/* Past Monthly Cycles History */}
+          {data.cycleHistory.length > 0 && (
+            <CycleHistoryCard cycles={data.cycleHistory} />
+          )}
 
         </div>
       </main>

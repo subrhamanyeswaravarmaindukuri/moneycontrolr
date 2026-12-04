@@ -586,3 +586,23 @@ This document tracks all meaningful architectural, engineering, and product deci
 
 ### 2. Why this approach was chosen
 - Strictly additive UI and read-only analytics upgrades that preserve all existing auth, database, RLS, SEO, and core `finance.ts` behavior untouched.
+
+---
+
+## ADR 0017: Past Monthly Cycles History & 1-Click New Month Cycle Rollover (Step 4)
+- **Date**: 2026-12-04
+- **Status**: Accepted / Implemented (Local, Awaiting Deploy Approval)
+
+### 1. What was changed
+- **Pure Monthly Cycle History Engine (`src/lib/calculations/cycle-history.ts`)**:
+  - Added `isBudgetCycleExpired` and `calculateMonthlyCycleHistory` in integer paise to aggregate allowance, spent, income, net preserved, and active/completed status across billing cycles.
+- **1-Click New Cycle Rollover (`src/app/dashboard/actions.ts`, `src/components/dashboard/new-cycle-banner.tsx`, `src/app/dashboard/page.tsx`)**:
+  - Added `startNewMonthFromPrevious()` Server Action carrying forward the user's most recent monthly allowance, source, and 50/30/20 targets into the current IST calendar month.
+  - Added `NewCycleBanner` on `/dashboard` (shown only when the active user's latest budget period has already ended).
+- **Monthly Cycle History View (`src/app/budgets/actions.ts`, `src/components/budgets/cycle-history-card.tsx`, `src/app/budgets/summary/page.tsx`)**:
+  - Loaded up to 12 billing cycles and matching transactions for verified users and rendered `CycleHistoryCard` on `/budgets/summary`.
+- **Automated Tests (`tests/analytics.test.ts`)**:
+  - Added unit tests covering `isBudgetCycleExpired` and `calculateMonthlyCycleHistory`.
+
+### 2. Why this approach was chosen
+- Reuses existing `public.budgets` (`uq_budgets_user_cycle`) and `public.transactions` tables with zero database migrations and zero modifications to existing daily limit calculations.

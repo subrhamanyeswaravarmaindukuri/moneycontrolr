@@ -8,6 +8,10 @@ import {
   calculateDailySpendSeries,
 } from "../src/lib/calculations/analytics.ts";
 import { calculateBudgetPeriod, calculateFinancialSummary } from "../src/lib/calculations/finance.ts";
+import {
+  calculateMonthlyCycleHistory,
+  isBudgetCycleExpired,
+} from "../src/lib/calculations/cycle-history.ts";
 import type { Budget, Transaction } from "../src/types/database.types.ts";
 
 console.log("==========================================");
@@ -161,6 +165,53 @@ assert.strictEqual(nov10.isToday, true);
 assert.strictEqual(nov10.totalSpent, 500);
 assert.strictEqual(nov18.isFuture, true);
 console.log("[PASS] Daily spend series aggregates integer-paise daily pacing cleanly");
+
+// 7. Monthly Cycle History & Expiry Detection
+const expiredBudget: Budget = {
+  ...mockBudget,
+  id: "b-nov",
+  budget_start_date: "2026-11-01",
+  budget_end_date: "2026-11-30",
+};
+const activeBudget: Budget = {
+  ...mockBudget,
+  id: "b-dec",
+  monthly_allowance: 12000,
+  budget_start_date: "2026-12-01",
+  budget_end_date: "2026-12-31",
+};
+assert.strictEqual(isBudgetCycleExpired(expiredBudget, "2026-12-04"), true);
+assert.strictEqual(isBudgetCycleExpired(activeBudget, "2026-12-04"), false);
+
+const history = calculateMonthlyCycleHistory(
+  [expiredBudget, activeBudget],
+  [
+    ...mockTransactions,
+    {
+      id: "tx-dec-1",
+      user_id: "user-1",
+      category_id: "cat-food",
+      amount: 1200,
+      type: "expense",
+      payment_source: "upi",
+      transaction_date: "2026-12-02",
+      note: "Mess",
+      created_at: "",
+      updated_at: "",
+    },
+  ],
+  "2026-12-04"
+);
+assert.strictEqual(history.length, 2);
+assert.strictEqual(history[0].budgetId, "b-dec");
+assert.strictEqual(history[0].status, "active");
+assert.strictEqual(history[0].totalSpent, 1200);
+assert.strictEqual(history[0].netPreserved, 10800);
+assert.strictEqual(history[1].budgetId, "b-nov");
+assert.strictEqual(history[1].status, "completed");
+assert.strictEqual(history[1].totalSpent, 2000);
+assert.strictEqual(history[1].netPreserved, 8000);
+console.log("[PASS] Monthly cycle history & expiry detection verified");
 
 console.log("==========================================");
 console.log("ALL ANALYTICS TESTS PASSED (100%)");

@@ -10,6 +10,7 @@ import { MetricCards } from "@/components/dashboard/metric-cards";
 import { BudgetSplitCard } from "@/components/dashboard/budget-split-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { RecurringBillsCard } from "@/components/dashboard/recurring-bills-card";
+import { NewCycleBanner } from "@/components/dashboard/new-cycle-banner";
 import { QuickAddFab } from "@/components/layout/quick-add-fab";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,14 @@ export default async function DashboardPage() {
           ) : (
             /* Main Live Dashboard */
             <>
+              {/* 0. Previous Cycle Ended Prompt (only when active month lacks its own cycle) */}
+              {data.isCycleExpired && (
+                <NewCycleBanner
+                  previousEndDate={data.budget.budget_end_date}
+                  previousAllowance={Number(data.budget.monthly_allowance)}
+                />
+              )}
+
               {/* 1. Flagship Spending Hero */}
               <SpendingHero summary={data.summary} />
 
