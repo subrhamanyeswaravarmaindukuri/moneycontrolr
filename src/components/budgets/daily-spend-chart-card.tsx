@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
+import { toPaise, toRupees } from "@/lib/calculations/finance";
 import type { DailySpendPoint } from "@/lib/calculations/analytics";
 import { BarChart3 } from "lucide-react";
 
@@ -96,8 +97,8 @@ export function DailySpendChartCard({
                   }`}
                 >
                   {focusedPoint.isOverBaseline
-                    ? `+${formatCurrency(focusedPoint.totalSpent - baselineDailyLimit)} over baseline`
-                    : `${formatCurrency(baselineDailyLimit - focusedPoint.totalSpent)} under baseline`}
+                    ? `+${formatCurrency(toRupees(toPaise(focusedPoint.totalSpent) - toPaise(baselineDailyLimit)))} over baseline`
+                    : `${formatCurrency(toRupees(toPaise(baselineDailyLimit) - toPaise(focusedPoint.totalSpent)))} under baseline`}
                 </span>
               )}
             </div>
@@ -171,11 +172,11 @@ export function DailySpendChartCard({
         <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-apptext-muted">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-primary inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" />
               Within daily baseline
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-status-danger inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-status-danger inline-block" />
               Above daily baseline
             </span>
           </div>

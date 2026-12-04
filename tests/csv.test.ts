@@ -35,6 +35,7 @@ const mockTransactions: Transaction[] = [
     updated_at: "",
     category: {
       id: "cat-1",
+      user_id: null,
       name: "Food & Drink",
       type: "expense",
       icon: "Utensils",
@@ -48,13 +49,14 @@ const mockTransactions: Transaction[] = [
     category_id: "cat-2",
     amount: 5000.0,
     type: "income",
-    payment_source: "netbanking",
+    payment_source: "bank_transfer",
     transaction_date: "2026-11-01",
     note: "Parental Allowance",
     created_at: "",
     updated_at: "",
     category: {
       id: "cat-2",
+      user_id: null,
       name: "Parental Allowance",
       type: "income",
       icon: "HeartHandshake",
@@ -86,7 +88,7 @@ assert.ok(lines[1].includes('"tx-abc-123"'));
 // Assert row 2 contents
 assert.ok(lines[2].includes('"income"'));
 assert.ok(lines[2].includes('"5000.00"'));
-assert.ok(lines[2].includes('"NETBANKING"'));
+assert.ok(lines[2].includes('"BANK_TRANSFER"'));
 
 console.log("[PASS] CSV generator accurately serializes transactions with headers and decimal formatting");
 

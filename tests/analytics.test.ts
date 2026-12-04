@@ -41,6 +41,7 @@ const mockTransactions: Transaction[] = [
     updated_at: "2026-11-03T10:00:00Z",
     category: {
       id: "c-food",
+      user_id: null,
       name: "Food & Drink",
       type: "expense",
       icon: "Utensils",
@@ -61,6 +62,7 @@ const mockTransactions: Transaction[] = [
     updated_at: "2026-11-10T14:00:00Z",
     category: {
       id: "c-shop",
+      user_id: null,
       name: "Shopping",
       type: "expense",
       icon: "ShoppingBag",
@@ -81,6 +83,7 @@ const mockTransactions: Transaction[] = [
     updated_at: "2026-11-18T09:00:00Z",
     category: {
       id: "c-travel",
+      user_id: null,
       name: "Travel",
       type: "expense",
       icon: "Bus",

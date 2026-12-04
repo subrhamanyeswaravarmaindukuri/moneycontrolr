@@ -160,7 +160,7 @@ export function RecurringBillsCard({ overview }: RecurringBillsCardProps) {
                 size="sm"
                 variant="outline"
                 onClick={() => handleMarkPaid(bill.id)}
-                disabled={isPending && pendingId === bill.id}
+                disabled={isPending}
                 isLoading={isPending && pendingId === bill.id}
                 className="h-8 px-2.5 text-xs font-bold shrink-0 hover:bg-primary-light hover:text-primary hover:border-primary/40"
               >
