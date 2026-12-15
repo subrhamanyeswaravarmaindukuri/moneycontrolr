@@ -139,9 +139,11 @@ export function calculateFinancialSummary({
   const incomePaise = toPaise(totalIncomeThisMonth);
   const todaySpentPaise = toPaise(todaySpent);
 
-  const remainingBudgetPaise = Math.max(0, allowancePaise + incomePaise - expensesPaise);
+  const unclampedRemainingBudgetPaise = allowancePaise + incomePaise - expensesPaise;
+  const remainingBudgetPaise = Math.max(0, unclampedRemainingBudgetPaise);
 
-  const budgetAtStartOfTodayPaise = remainingBudgetPaise + todaySpentPaise;
+  // Clamp after adding todaySpentPaise back so overspending past total budget never inflates today's daily limit.
+  const budgetAtStartOfTodayPaise = Math.max(0, unclampedRemainingBudgetPaise + todaySpentPaise);
   const safeRemainingDays = Math.max(1, budgetPeriod.remainingDays);
   const rawDailyLimitPaise = Math.floor(budgetAtStartOfTodayPaise / safeRemainingDays);
 

@@ -1,0 +1,38 @@
+# MoneyControlr — Improvement Log
+
+**Baseline Established:** 2026-12-14 (Commit `5cd7325`)  
+**Policy:** No production code, migrations, or environment changes are made without explicit user approval and a corresponding entry in `docs/DECISION.md`.
+
+---
+
+## Baseline Status
+- All existing application functionality preserved untouched.
+- Documentation baseline created in `docs/`:
+  - `docs/PROJECT_BASELINE.md`
+  - `docs/SECURITY_AUDIT.md`
+  - `docs/KNOWN_ISSUES.md`
+  - `docs/TESTING_REPORT.md`
+  - `docs/IMPROVEMENT_LOG.md`
+  - `docs/DECISION.md`
+
+---
+
+## Prioritized Implementation Roadmap (Awaiting User Approval)
+
+| Priority | Decision ID | Phase | Severity | Improvement Summary | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `DEC-001` | Phase 3 (Security) | **High** | Forward-only additive Supabase migration hardening `public.recurring_expenses` (`TO authenticated`, explicit `UPDATE WITH CHECK`, category ownership & `type = 'expense'` trigger), plus `.select("id").maybeSingle()` in `deleteRecurringExpense`. | Proposed |
+| 2 | `DEC-002` | Phase 4 (Financial Engine) | **High** | Reproduced and fixed `calculateFinancialSummary()` overspend clamping order in `src/lib/calculations/finance.ts:142-146` with 14 new assertions in `tests/finance.test.ts` (34/34 passing, 7/7 suites passing). | **Completed (Local)** |
+| 3 | `DEC-003` | Phase 3 (Abuse Prevention) | **Medium** | Harden `getClientIpRateKey()` proxy header precedence (`x-vercel-forwarded-for` / `x-real-ip` before `x-forwarded-for`), add rate limiters to unguarded mutation actions (`createCustomCategory`, `deleteCustomCategory`, `createRecurringExpense`, `deleteRecurringExpense`, `logRecurringExpenseAsTransaction`, `saveOnboardingBudget`, `startNewMonthFromPrevious`), and evaluate cross-instance shared rate limiting options. | Proposed |
+| 4 | `DEC-004` | Phase 5/6 (Tooling & QA) | **Medium** | Pin `typeRoots` in `tsconfig.json` to `./node_modules/@types` to eliminate parent-directory `TS6053` failures, verify `npm run build`, and add non-interactive ESLint config if approved. | Proposed |
+| 5 | `DEC-005` | Phase 3/6 (Auth & Scale Verification) | **Low** | Run live staging verification (read-only `pg_policies` inspection, two-account authorization test, `signup` already-confirmed anti-enumeration behavior) and verify query bounds/indexing as data scales. | Proposed |
+
+---
+
+## Completed Changes Log
+
+### `2026-12-15` — `DEC-002`: Fix Overspend Clamping Order in `calculateFinancialSummary()`
+- **Modified Files:** `src/lib/calculations/finance.ts`, `tests/finance.test.ts`
+- **Problem Before:** `remainingBudgetPaise` was clamped with `Math.max(0, ...)` before adding `todaySpentPaise` back to reconstruct start-of-day available headroom (`budgetAtStartOfTodayPaise`), artificially inflating `todaySpendingLimit` and understating `overspentAmountToday` whenever monthly expenses exceeded `monthlyAllowance + additionalIncome`.
+- **Change Made:** Computed `unclampedRemainingBudgetPaise = allowancePaise + incomePaise - expensesPaise`, clamped `remainingMonthlyBudget` from that value, and clamped `budgetAtStartOfTodayPaise = Math.max(0, unclampedRemainingBudgetPaise + todaySpentPaise)`.
+- **Verified Outcome:** `tests/finance.test.ts` went from **25/34 passed (9 expected bug reproductions failed)** to **34/34 passed (100%)**; all 7 `npm test` suites and `npx tsc --noEmit --typeRoots ./node_modules/@types` pass with zero regressions. Not deployed or pushed.
