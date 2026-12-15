@@ -10,23 +10,58 @@ Historical ADRs (`ADR 0001` through `ADR 0017`) remain preserved untouched in `d
 1. **Decision ID:** `DEC-001`
 2. **Date:** 2026-12-14
 3. **Area of the application:** Database Security & RLS (`public.recurring_expenses`), Recurring Expenses Server Actions
-4. **Existing implementation:** `supabase/migrations/20261117000000_recurring_expenses.sql` creates `public.recurring_expenses` and 4 RLS policies (`auth.uid() = user_id and private.is_email_verified()`), without `TO authenticated`, without `WITH CHECK` on `UPDATE`, and without category ownership/type enforcement. `deleteRecurringExpense` in `src/app/transactions/actions.ts:683-686` omits `.select("id").maybeSingle()`.
-5. **Identified problem:** Unlike `transactions` (which enforces `validate_transaction_integrity()` and RLS category ownership checks), a forged direct PostgREST call can attach another user's private custom `category_id` or an `income` category to a `recurring_expenses` row. Additionally, `deleteRecurringExpense` returns `{ success: true }` when zero rows match.
-6. **Evidence supporting the problem:** Direct inspection of `supabase/migrations/20261117000000_recurring_expenses.sql` (lines 58–72) compared against `supabase/migrations/20261111000000_security_and_integrity_hardening.sql` (lines 285–440); inspection of `src/app/transactions/actions.ts` (lines 683–686).
-7. **Proposed improvement:** Create a new forward-only, idempotent migration (`supabase/migrations/<timestamp>_harden_recurring_expenses.sql`) that recreates `recurring_expenses` RLS policies scoped `TO authenticated` with explicit `WITH CHECK` on `UPDATE` and category ownership (`user_id = auth.uid()` or global default) + `type = 'expense'` validation, plus a `BEFORE INSERT OR UPDATE OF user_id, category_id` trigger mirroring `validate_transaction_integrity()`. Update `deleteRecurringExpense` to verify `.select("id").maybeSingle()`.
-8. **Why this improvement is necessary:** Prevents cross-user category probing/association and invalid income-category recurring templates at the database boundary, bringing `recurring_expenses` to parity with `transactions`.
-9. **Alternatives considered:** Server-action-only category validation in `createRecurringExpense` (rejected as sole fix because it does not protect against direct Supabase PostgREST/anon-key client requests).
-10. **Why the selected approach is better:** Enforcing ownership and `type = 'expense'` in PostgreSQL RLS + trigger guarantees defense-in-depth regardless of client entry point, while remaining additive for valid data.
-11. **Files affected:** New forward-only SQL migration in `supabase/migrations/`, `src/app/transactions/actions.ts`, `tests/categories-and-recurring.test.ts` (optional validation test coverage).
-12. **Database impact, if any:** Additive policy/trigger enforcement on `public.recurring_expenses`. Zero columns/tables dropped; no existing rows deleted. Must first run a read-only check on existing `recurring_expenses` rows to verify none violate `type = 'expense'` or ownership before creating the trigger.
-13. **Existing-user impact:** None for valid usage (UI only allows selecting the user's expense categories or global expense categories).
-14. **Security impact:** Closes a High-severity RLS/integrity gap on `public.recurring_expenses`.
-15. **Performance impact:** Negligible (single primary-key/indexed lookup in `categories` on insert/update of recurring templates).
-16. **Backward compatibility:** 100% backward compatible with all existing Server Actions and UI components.
-17. **Testing required:** Run `npm test`, verify read-only preflight check on staging/prod `recurring_expenses`, test valid and invalid category inserts on staging, test `deleteRecurringExpense` with nonexistent/foreign IDs.
-18. **Rollback procedure:** Drop the new `BEFORE INSERT OR UPDATE` trigger on `public.recurring_expenses` and restore the prior 4 policies from `20261117000000_recurring_expenses.sql` in a forward rollback migration; revert `src/app/transactions/actions.ts` via Git.
-19. **Approval status:** Pending User Approval
-20. **Final implementation status:** Proposed
+4. **Existing implementation:** `supabase/migrations/20261117000000_recurring_expenses.sql` creates `public.recurring_expenses` and 4 RLS policies (`auth.uid() = user_id and private.is_email_verified()`), without `TO authenticated`, without `WITH CHECK` on `UPDATE`, and without category ownership/type enforcement. `deleteRecurringExpense` in `src/app/transactions/actions.ts:707-719` omits `.select("id").maybeSingle()`.
+5. **Identified problem:** Unlike `transactions` (which enforces `validate_transaction_integrity()` and RLS category ownership checks), a forged direct PostgREST call can attach another user's private custom `category_id` or an `income` category to a `recurring_expenses` row. Additionally, `"Verified users can update own categories"` (`20261111000000:389-400`) allows an authenticated user via direct PostgREST `UPDATE` to change `categories.type` from `'expense'` to `'income'` even while referenced by `recurring_expenses`, and `deleteRecurringExpense` returns `{ success: true }` when zero rows match.
+6. **Evidence supporting the problem:** Direct inspection of `supabase/migrations/20261117000000_recurring_expenses.sql` (lines 47–80), `supabase/migrations/20261111000000_security_and_integrity_hardening.sql` (lines 130–267, 362–469), `supabase/migrations/20261109000000_init_schema.sql`, `src/app/transactions/actions.ts` (lines 383–792), `src/lib/budget-context.ts` (lines 124–136), and `src/types/database.types.ts` (lines 73–86, 199–228), **confirmed by live Supabase inspection**: 1 existing record (0 non-compliant), RLS enabled, all 4 policies scoped to `{public}`, no `UPDATE WITH CHECK`, only `trg_recurring_updated_at` exists, and pre-migration `relacl` captured on `public.recurring_expenses` is `{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}` (confirming `anon` and `authenticated` held full `arwdDxtm` grants while `PUBLIC` had no explicit grant entry).
+7. **Proposed improvement:** Create a new forward-only, idempotent migration (`supabase/migrations/20261215000000_harden_recurring_expenses.sql`) that: (a) revokes ALL privileges on `public.recurring_expenses` from `PUBLIC` and `anon`, revokes `TRUNCATE`, `TRIGGER`, and `REFERENCES` from `authenticated`, and grants `SELECT, INSERT, UPDATE, DELETE` to `authenticated` (`postgres` and `service_role` untouched); (b) preserves `trg_recurring_updated_at`; (c) creates `public.validate_recurring_expense_integrity()` (`VOLATILE`, `SECURITY DEFINER`, `set search_path = ''`, acquiring `FOR SHARE` on `public.categories`) attached `BEFORE INSERT OR UPDATE OF user_id, category_id` on `public.recurring_expenses`; (d) creates `public.validate_category_reference_integrity()` (`VOLATILE`, `SECURITY DEFINER`, `set search_path = ''`) attached `AFTER UPDATE OF type, user_id` on `public.categories` so concurrent `FOR SHARE` + `AFTER UPDATE` serializes under PostgreSQL `READ COMMITTED` and blocks changing `type` away from `'expense'` or reassigning owner while referenced by `public.recurring_expenses` (leaving `public.transactions` separate as `DEC-006`); (e) revokes direct `EXECUTE` on both trigger functions from `PUBLIC`, `anon`, and `authenticated` after trigger creation; and (f) replaces the 4 `recurring_expenses` RLS policies with policies scoped `TO authenticated` enforcing `(select auth.uid()) = user_id`, `(select private.is_email_verified())`, and category ownership + `c.type = 'expense'` in `INSERT` and `UPDATE` (`WITH CHECK`). Update `deleteRecurringExpense` in `src/app/transactions/actions.ts` to verify `.select("id").maybeSingle()`.
+8. **Why this improvement is necessary:** Prevents table truncation (`TRUNCATE` bypasses RLS), unnecessary DDL privileges, cross-user category probing/association, invalid non-expense recurring templates at the database boundary, and silent false-positive deletes in `deleteRecurringExpense`.
+9. **Alternatives considered:** Server-action-only category validation in `createRecurringExpense` (rejected as sole fix because it does not protect against direct Supabase PostgREST/anon-key client requests or missing `TRUNCATE` restrictions).
+10. **Why the selected approach is better:** Enforcing ownership, `type = 'expense'`, role-scoped RLS (`TO authenticated`), least-privilege grants, and `SECURITY DEFINER` trigger validation brings `recurring_expenses` to parity with `transactions` while preserving 100% of existing valid records and UI behavior.
+11. **Files affected:** `supabase/migrations/20261215000000_harden_recurring_expenses.sql` and `src/app/transactions/actions.ts` (`deleteRecurringExpense` only). (`src/types/database.types.ts` and UI components require no edits.)
+12. **Database impact, if any:** Additive policy/trigger/privilege hardening on `public.recurring_expenses`. Zero columns/tables dropped, zero existing rows modified, `trg_recurring_updated_at` preserved untouched. Live preflight already confirmed 1 recurring record exists and 0 rows are non-compliant.
+13. **Existing-user impact:** None for valid usage (`createRecurringExpense`, `getRecurringExpenses`, `logRecurringExpenseAsTransaction`, and `loadVerifiedBudgetContext` all operate identically for the 7 existing users).
+14. **Security impact:** Closes a High-severity RLS/integrity & `TRUNCATE` privilege gap on `public.recurring_expenses`.
+15. **Performance impact:** Negligible (uses `(select auth.uid())` and `(select private.is_email_verified())` initplan pattern plus single PK lookup in `categories` on insert/update of `user_id`/`category_id`).
+16. **Backward compatibility:** 100% backward compatible with all existing Server Actions, `database.types.ts`, and UI components.
+17. **Testing required:** Run `npm test`, `npx tsc --noEmit --typeRoots ./node_modules/@types`, and `npm run build` locally; after user executes approved migration on Supabase, run verification SQL on `pg_policies`, `role_table_grants`, `routine_privileges`, and `triggers`, plus verify UI create/log/delete flows (two-session concurrency test recommended on staging if `REPEATABLE READ` clients are ever introduced).
+18. **Rollback procedure:** Execute the verified forward rollback SQL below (drops `trg_recurring_expenses_validate_integrity`, `public.validate_recurring_expense_integrity()`, `trg_categories_protect_recurring_integrity`, and `public.validate_category_reference_integrity()`; restores the 4 prior policies from `20261117000000_recurring_expenses.sql`; restores `SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN` for `anon`; restores `TRUNCATE, REFERENCES, TRIGGER` for `authenticated` while its CRUD and `MAINTAIN` grants remain intact; leaves `postgres` and `service_role` untouched; adds **no** `PUBLIC` grant because verified pre-migration `relacl` `{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}` had no explicit `PUBLIC` entry; preserves `trg_recurring_updated_at`), and revert `src/app/transactions/actions.ts` via Git.
+    ```sql
+    begin;
+
+    drop trigger if exists trg_recurring_expenses_validate_integrity on public.recurring_expenses;
+    drop function if exists public.validate_recurring_expense_integrity();
+
+    drop trigger if exists trg_categories_protect_recurring_integrity on public.categories;
+    drop function if exists public.validate_category_reference_integrity();
+
+    drop policy if exists "Verified users can view own recurring expenses" on public.recurring_expenses;
+    drop policy if exists "Verified users can insert own recurring expenses" on public.recurring_expenses;
+    drop policy if exists "Verified users can update own recurring expenses" on public.recurring_expenses;
+    drop policy if exists "Verified users can delete own recurring expenses" on public.recurring_expenses;
+
+    create policy "Users can view their own recurring expenses"
+      on public.recurring_expenses for select
+      using (auth.uid() = user_id and private.is_email_verified());
+
+    create policy "Users can insert their own recurring expenses"
+      on public.recurring_expenses for insert
+      with check (auth.uid() = user_id and private.is_email_verified());
+
+    create policy "Users can update their own recurring expenses"
+      on public.recurring_expenses for update
+      using (auth.uid() = user_id and private.is_email_verified());
+
+    create policy "Users can delete their own recurring expenses"
+      on public.recurring_expenses for delete
+      using (auth.uid() = user_id and private.is_email_verified());
+
+    grant select, insert, update, delete, truncate, references, trigger, maintain on table public.recurring_expenses to anon;
+    grant truncate, references, trigger on table public.recurring_expenses to authenticated;
+
+    commit;
+    ```
+19. **Approval status:** Approved for Local Implementation by user on 2026-12-15 (Production DB execution, commit, push & deploy remain unapproved/pending)
+20. **Final implementation status:** Implemented Locally — Not Applied to Production (migration file created, `deleteRecurringExpense` updated; SQL not yet executed in Supabase)
 
 ---
 

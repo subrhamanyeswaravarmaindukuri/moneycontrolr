@@ -704,13 +704,17 @@ export async function deleteRecurringExpense(
       return { error: "You must be logged in with a verified email." };
     }
 
-    const { error: deleteError } = await (supabase.from("recurring_expenses") as any)
+    const { data: deletedRec, error: deleteError } = await (supabase.from("recurring_expenses") as any)
       .delete()
-      .eq("id", recurringId)
-      .eq("user_id", user.id);
+      .eq("id", recurringId.trim())
+      .eq("user_id", user.id)
+      .select("id")
+      .maybeSingle();
 
-    if (deleteError) {
-      return { error: deleteError.message || "Failed to delete recurring expense." };
+    if (deleteError || !deletedRec) {
+      return {
+        error: deleteError?.message || "Recurring expense not found or could not be deleted.",
+      };
     }
 
     revalidateFinancialViews();

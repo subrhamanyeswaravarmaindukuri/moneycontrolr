@@ -28,7 +28,19 @@
 
 ---
 
-## 3. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
+## 3. `DEC-001` Local Verification (`2026-12-15`)
+
+| Check / Command | Outcome | Observed Details |
+| :--- | :--- | :--- |
+| `npm test` | **PASS** (exit code `0`) | All 7 suites passed (`finance.test.ts` 34/34, `analytics`, `csv`, `auth`, `seo`, `categories-and-recurring`, `theme`). |
+| `npx tsc --noEmit --typeRoots ./node_modules/@types` | **PASS** (exit code `0`) | Zero TypeScript diagnostics across `src/`. |
+| `npm run build` (Sandboxed) | **FAIL** (exit code `1`) | Sandbox blocked reading external parent `C:\Users\ippvl\node_modules\buffer\index.js` (`EPERM: operation not permitted`). |
+| `npm run build` (Full Local) | **PASS** (exit code `0`) | Compiled cleanly (`13.2s`), passed Next.js lint & type checks, generated all `19/19` static pages and dynamic routes cleanly. |
+| Production DB Migration Execution | **Not Run (By Design)** | Local migration `supabase/migrations/20261215000000_harden_recurring_expenses.sql` has not yet been applied to Supabase (awaiting manual approval/run). |
+
+---
+
+## 4. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
 
 - `npm run lint` — Not run in this session (historically prompts interactively without a committed ESLint config).
 - **Live Staging Auth & Cross-User RLS Verification** — Two-account authorization testing (`User A` vs `User B` on budgets, transactions, categories, `recurring_expenses`) and `signup` already-confirmed anti-enumeration behavior have not been run against a live/staging Supabase instance.
