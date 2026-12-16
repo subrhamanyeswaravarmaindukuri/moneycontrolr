@@ -99,21 +99,27 @@ Historical ADRs (`ADR 0001` through `ADR 0017`) remain preserved untouched in `d
 5. **Identified problem:** Client-supplied `X-Forwarded-For` headers can spoof rate-limit buckets if prioritized over Vercel's trusted edge header (`x-vercel-forwarded-for` / `x-real-ip`); unthrottled Server Actions can be scripted to flood database inserts; in-memory `Map` state is not shared across Serverless cold starts/instances.
 6. **Evidence supporting the problem:** Direct inspection of `src/lib/security/request-meta.ts:11-13`, `src/lib/security/rate-limit.ts:34`, `src/app/transactions/actions.ts`, `src/app/(auth)/actions.ts:827`, `src/app/dashboard/actions.ts:61`.
 7. **Proposed improvement:**
-   - **Step A (Zero-cost, Immediate upon approval):** Update `getClientIpRateKey()` to prefer `x-vercel-forwarded-for` / `x-real-ip` before `x-forwarded-for`, and attach `txMutationLimiter` (or equivalent user-scoped sliding-window limiter) to the 7 unguarded mutation Server Actions.
-   - **Step B (Architecture Evaluation with User):** Present options for shared cross-instance rate limiting—e.g. a lightweight Supabase PostgreSQL RPC rate-limit check (zero external cost, uses existing Supabase) vs. Upstash Redis (free tier / paid at scale)—and implement only whichever option you approve.
-8. **Why this improvement is necessary:** Prevents trivial `X-Forwarded-For` header spoofing and excessive write flooding on category, recurring, and budget mutations.
-9. **Alternatives considered:** Immediately adding Upstash Redis without asking (rejected per Master Plan Section 4.E: never add external/paid services without discussing cost, benefits, alternatives, and getting approval).
-10. **Why the selected approach is better:** Step A immediately hardens header trust and covers all mutation routes at zero cost with no new infrastructure, while letting the user decide deliberately on cross-instance storage in Step B.
-11. **Files affected:** `src/lib/security/request-meta.ts`, `src/app/transactions/actions.ts`, `src/app/(auth)/actions.ts`, `src/app/dashboard/actions.ts`, `tests/auth.test.ts`.
-12. **Database impact, if any:** None for Step A. (Step B would only touch the DB if a Supabase RPC rate-limit table is explicitly chosen and approved.)
-13. **Existing-user impact:** Transparent under normal human usage; high-frequency automated bursts receive friendly `"Too many requests"` errors.
-14. **Security impact:** Improves abuse/brute-force/flooding resistance (`Medium` severity).
+   - **Step A (Implemented Locally):**
+     1. Extract pure `resolveClientIpFromHeaders()` in `src/lib/security/rate-limit.ts` (re-exported from `src/lib/security/request-meta.ts`) preferring `x-vercel-forwarded-for` > `x-real-ip` > `x-forwarded-for` > `"unknown"`, safely skipping empty/whitespace values while preserving `getClientIpRateKey(scope, extra?)`.
+     2. Add `getUserRateKey(scope, userId)` for **user-ID-only** buckets on authenticated mutations (applied strictly after `getUser()` + `email_confirmed_at` checks):
+        - `txMutationLimiter` (`30` / `60s`, no cooldown): unified `"tx-write"` across `createTransaction`, `updateTransaction`, `deleteTransaction` (migrated from `${ip}:${user.id}` to `user.id`-only so IP hops/spoofing cannot split buckets), and `logRecurringExpenseAsTransaction`.
+        - `categoryMutationLimiter` (`20` / `5 min`, `"category-write"`): `createCustomCategory`, `deleteCustomCategory`.
+        - `recurringMutationLimiter` (`20` / `5 min`, `"recurring-write"`): `createRecurringExpense`, `deleteRecurringExpense`.
+        - `budgetMutationLimiter` (`10` / `5 min`, `"budget-write"`, exported from `rate-limit.ts`): `saveOnboardingBudget`, `startNewMonthFromPrevious`.
+   - **Step B (Deferred — Separate Future Decision):** Evaluate cross-instance shared rate limiting (Supabase Postgres RPC vs. Upstash Redis) separately before modifying DB or adding external services.
+8. **Why this improvement is necessary:** Prevents trivial `X-Forwarded-For` header spoofing, closes `logRecurringExpenseAsTransaction` transaction-insert bypass, prevents mobile/IP-hop bypass of authenticated mutation buckets, and throttles category, recurring, and budget mutation flooding without blocking normal student use.
+9. **Alternatives considered:** Immediately adding Upstash Redis without asking (rejected per Master Plan Section 4.E) or keeping combined `${ip}:${user.id}` keys on transaction/budget mutations (rejected because rotating client IPs splits user buckets).
+10. **Why the selected approach is better:** Step A hardens edge-header trust, unifies all transaction writes under one user-ID-only `30/min` bucket with zero cooldown friction for sequential bill logging, keeps unrelated buckets separate, adds zero dependencies/DB changes, and leaves cross-instance storage deliberately deferred to Step B.
+11. **Files affected:** `src/lib/security/rate-limit.ts`, `src/lib/security/request-meta.ts`, `src/app/transactions/actions.ts`, `src/app/(auth)/actions.ts`, `src/app/dashboard/actions.ts`, `tests/auth.test.ts` (`Step B` deferred; zero SQL/DB changes).
+12. **Database impact, if any:** None for Step A. (Step B would only touch the DB if a Supabase RPC rate-limit table is explicitly chosen and approved in a future decision.)
+13. **Existing-user impact:** Transparent under normal human usage; campus Wi-Fi users remain isolated by `user.id`; bursts receive friendly `"Too many ... requests"` errors. *(Remaining limitation: limits remain per-Lambda-instance in-memory until Step B; manual verification needed on live Vercel edge headers after deploy.)*
+14. **Security impact:** Improves abuse/spoofing/flooding resistance across all mutation actions (`Medium` severity).
 15. **Performance impact:** Negligible O(k) in-memory check for Step A.
-16. **Backward compatibility:** Preserves all Server Action signatures and UI flows.
-17. **Testing required:** Extend `tests/auth.test.ts` for header precedence (`x-vercel-forwarded-for` / `x-real-ip` vs spoofed `x-forwarded-for`), run `npm test`, typecheck, and `npm run build`.
-18. **Rollback procedure:** `git revert` on modified security helper and Server Action files.
-19. **Approval status:** Pending User Approval
-20. **Final implementation status:** Proposed
+16. **Backward compatibility:** Preserves all Server Action signatures, UI contracts, and auth/email-verification/RLS checks.
+17. **Testing required:** Added proxy-header precedence, whitespace/multi-IP fallback, user-ID isolation, sequential recurring-bill logging, burst threshold, and `budgetMutationLimiter` recovery tests in `tests/auth.test.ts`; ran `npm test` (`7/7` suites pass), plain `npx tsc --noEmit` (`exit code 0`), and full-filesystem `npm run build` (`exit code 0`, `19/19` static pages).
+18. **Rollback procedure:** `git revert` on modified security helper, Server Action, and test files.
+19. **Approval status:** Step A Approved by user on 2026-12-16 (Step B remains deferred / separate decision; no DB/commit/push/deploy)
+20. **Final implementation status:** Step A Implemented & Verified Locally (uncommitted; Step B deferred)
 
 ---
 

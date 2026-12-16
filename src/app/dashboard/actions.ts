@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { loadVerifiedBudgetContext } from "@/lib/budget-context";
 import { createClient } from "@/lib/supabase/server";
 import { hasConfiguredSupabaseEnv } from "@/lib/security/supabase-config";
+import { budgetMutationLimiter, getUserRateKey } from "@/lib/security/rate-limit";
 import { getCurrentMonthBoundsYMD } from "@/lib/date";
 import type { FinancialSummary } from "@/lib/calculations/finance";
 import {
@@ -74,6 +75,11 @@ export async function startNewMonthFromPrevious(): Promise<{
 
     if (!user || !user.email_confirmed_at) {
       return { error: "Please verify your email address before creating a budget cycle." };
+    }
+
+    const budgetLimit = budgetMutationLimiter.check(getUserRateKey("budget-write", user.id));
+    if (!budgetLimit.allowed) {
+      return { error: "Too many budget update requests. Please wait a few minutes and try again." };
     }
 
     const { data: latestBudgetData } = await supabase

@@ -11,7 +11,7 @@
 | ID | Area | Severity | Classification | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `SEC-01` | Supabase / RLS (`recurring_expenses`) | **High** | Implemented Locally (`DEC-001`, Pending Prod Migration) | Hardening migration `20261215000000_harden_recurring_expenses.sql` created locally (`PUBLIC`/`anon` revoked, `authenticated` CRUD-only, `TO authenticated` RLS + `WITH CHECK`, `VOLATILE SECURITY DEFINER` triggers on `recurring_expenses` & `categories`). **Not yet applied to Supabase.** |
-| `SEC-02` | Rate Limiting & Proxy Trust | **Medium** | Confirmed Issue | `src/lib/security/rate-limit.ts` uses an in-memory `Map` (non-shared across Vercel Serverless instances / cold starts); `request-meta.ts` trusts `x-forwarded-for` first; mutation actions for categories, recurring expenses, and budget rollover lack rate limiters. |
+| `SEC-02` | Rate Limiting & Proxy Trust | **Medium** | Step A Fixed Locally (`DEC-003`); Step B Deferred | Step A fixed proxy header precedence (`x-vercel-forwarded-for` > `x-real-ip` > `x-forwarded-for`), switched `tx-write` to user-ID-only, and added `user.id` limiters to all 7 previously unguarded mutation actions. **Remaining:** in-memory `Map` is per-instance until **Step B** (shared store), plus post-deploy Vercel header check. |
 | `SEC-03` | Authorization / Mutation Feedback (`deleteRecurringExpense`) | **Low** | Fixed Locally (`DEC-001`) | `deleteRecurringExpense` updated in `src/app/transactions/actions.ts` to use `.select("id").maybeSingle()` and return an error when no matching row is deleted. |
 | `SEC-04` | Auth Anti-Enumeration Edge Case (`signup`) | **Low** | Potential Issue (Verify on Staging) | `signup` calls `dispatchSignupResend` when `identities.length === 0`; if Supabase returns a non-uniform error for already-confirmed emails, behavior should be verified against staging Supabase. |
 | `SEC-05` | Content Security Policy (`next.config.ts`) | **Informational** | Improvement Recommendation | `script-src` and `style-src` currently allow `'unsafe-inline'`; can be hardened later with nonces/strict-dynamic after verifying Next.js 15 hydration compatibility. |
@@ -59,12 +59,12 @@
   - Resend credentials (`process.env.RESEND_API_KEY`, `process.env.CONTACT_TO_EMAIL`) are accessed strictly inside Server Action `src/app/contact/actions.ts`.
 
 ### E. Rate Limiting & Abuse Prevention (`src/lib/security/rate-limit.ts`, `src/lib/security/request-meta.ts`)
-- **Confirmed Coverage:**
-  - Currently protected: `login` (IP + email), `signup` (IP), `verifySignupOtp` (IP + email), `resendVerificationEmail` (IP + email), `requestPasswordReset` (IP + email), `verifyRecoveryOtp` (IP + email), `changePassword` (user + IP), `changeEmail` (user + IP), `verifyEmailChangeOtp` (user + IP), `createTransaction`, `updateTransaction`, `deleteTransaction` (`txMutationLimiter`), `submitContactForm` (`contactRateLimiter`).
-- **Confirmed Limitations (`SEC-02`, Medium):**
-  1. **Per-Instance In-Memory Store**: `const store = new Map<string, number[]>()` resets on cold starts and is not shared across concurrent Vercel Serverless Lambda instances.
-  2. **Proxy Header Precedence**: `getClientIpRateKey()` in `src/lib/security/request-meta.ts:11-13` reads `x-forwarded-for` first (`split(",")[0]`). On Vercel, `x-vercel-forwarded-for` or `x-real-ip` should be inspected carefully so client-supplied `X-Forwarded-For` values cannot bypass IP buckets if a proxy prepends/appends ambiguously.
-  3. **Unprotected Mutation Actions**: `createCustomCategory`, `deleteCustomCategory`, `createRecurringExpense`, `deleteRecurringExpense`, `logRecurringExpenseAsTransaction` (`src/app/transactions/actions.ts`), `saveOnboardingBudget` (`src/app/(auth)/actions.ts`), and `startNewMonthFromPrevious` (`src/app/dashboard/actions.ts`) have no rate limiter calls.
+- **Confirmed Coverage (Updated for `DEC-003` Step A — Local):**
+  - Unauthenticated / Auth IP-scoped (`getClientIpRateKey` using `x-vercel-forwarded-for` > `x-real-ip` > `x-forwarded-for`): `login` (`8/15m`), `signup` (`5/15m`), `verifySignupOtp` (`6/10m`), `resendVerificationEmail` (`5/15m`, `60s` min interval), `requestPasswordReset` (`5/15m`, `60s` min interval), `verifyRecoveryOtp` (`6/10m`), `resetPassword`/`changePassword`/`changeEmail` (`6/15m`), `verifyEmailChangeOtp` (`6/10m`), `submitContactForm` (`5/15m`).
+  - Authenticated User-ID-Only (`getUserRateKey` after auth + email verification): `createTransaction`, `updateTransaction`, `deleteTransaction`, and `logRecurringExpenseAsTransaction` (`txMutationLimiter`: `30/60s`); `createCustomCategory` and `deleteCustomCategory` (`categoryMutationLimiter`: `20/5m`); `createRecurringExpense` and `deleteRecurringExpense` (`recurringMutationLimiter`: `20/5m`); `saveOnboardingBudget` and `startNewMonthFromPrevious` (`budgetMutationLimiter`: `10/5m`).
+- **Remaining Limitations (`SEC-02` Step B — Deferred):**
+  1. **Per-Instance In-Memory Store**: `const store = new Map<string, number[]>()` resets on cold starts and is not shared across concurrent Vercel Serverless Lambda instances (cross-instance Supabase RPC vs. Upstash Redis deferred to **Step B**).
+  2. **Manual Runtime Verification**: Live Vercel edge forwarding (`x-vercel-forwarded-for` / `x-real-ip`) and absence of external spoofing proxies should be verified after deployment.
 
 ### F. Input Validation (`src/lib/security/auth-validation.ts`, `src/app/transactions/actions.ts`, `src/lib/contact/validation.ts`)
 - **Verified Protections:**

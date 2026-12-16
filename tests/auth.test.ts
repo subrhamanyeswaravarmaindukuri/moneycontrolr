@@ -9,7 +9,13 @@ import {
   validateOtpCode,
   validatePassword,
 } from "../src/lib/security/auth-validation.ts";
-import { createRateLimiter, hashRateLimitKey } from "../src/lib/security/rate-limit.ts";
+import {
+  budgetMutationLimiter,
+  createRateLimiter,
+  getUserRateKey,
+  hashRateLimitKey,
+  resolveClientIpFromHeaders,
+} from "../src/lib/security/rate-limit.ts";
 import { hasConfiguredSupabaseEnv } from "../src/lib/security/supabase-config.ts";
 import { NOINDEX_ROBOTS } from "../src/lib/seo/metadata.ts";
 import robots from "../src/app/robots.ts";
@@ -156,6 +162,84 @@ assert.strictEqual(limiter.check(k, 25_000).allowed, true);
 assert.strictEqual(limiter.check(k, 40_000).allowed, false); // hits maxAttempts = 3 in window
 assert.strictEqual(limiter.check(k, 75_000).allowed, true); // first entry expired after 60s
 console.log("[PASS] Sliding-window & cooldown rate limiter verified");
+
+// 6b. Proxy IP header precedence, sanitization & spoofing resistance (DEC-003)
+assert.strictEqual(
+  resolveClientIpFromHeaders({
+    "x-vercel-forwarded-for": "198.51.100.42",
+    "x-real-ip": "203.0.113.9",
+    "x-forwarded-for": "1.2.3.4",
+  }),
+  "198.51.100.42"
+);
+assert.strictEqual(
+  resolveClientIpFromHeaders({
+    "x-vercel-forwarded-for": "   ",
+    "x-real-ip": "203.0.113.9",
+    "x-forwarded-for": "1.2.3.4",
+  }),
+  "203.0.113.9"
+);
+assert.strictEqual(
+  resolveClientIpFromHeaders({
+    "x-forwarded-for": " ,  , 203.0.113.55, 10.0.0.1",
+  }),
+  "203.0.113.55"
+);
+assert.strictEqual(
+  resolveClientIpFromHeaders(
+    new Headers({
+      "x-vercel-forwarded-for": "198.51.100.77, 10.0.0.5",
+      "x-forwarded-for": "8.8.8.8",
+    })
+  ),
+  "198.51.100.77"
+);
+assert.strictEqual(resolveClientIpFromHeaders({}), "unknown");
+assert.strictEqual(
+  resolveClientIpFromHeaders({ "x-vercel-forwarded-for": "", "x-real-ip": "   ", "x-forwarded-for": " , " }),
+  "unknown"
+);
+console.log("[PASS] Proxy IP header precedence, fallback, multi-IP parsing & spoof resistance verified");
+
+// 6c. User-ID-only rate-limit keys, isolation, sequential recurring logging & budget limiter
+const userAKey1 = getUserRateKey("tx-write", "user-a-uuid");
+const userAKey2 = getUserRateKey("tx-write", "  user-a-uuid  ");
+const userBKey = getUserRateKey("tx-write", "user-b-uuid");
+const userACatKey = getUserRateKey("category-write", "user-a-uuid");
+assert.strictEqual(userAKey1, userAKey2);
+assert.notStrictEqual(userAKey1, userBKey);
+assert.notStrictEqual(userAKey1, userACatKey);
+
+// Sequential recurring-bill / tx writes allow rapid back-to-back logging (no cooldown) up to 30/min, then burst-limit
+const txBurstLimiter = createRateLimiter({ windowMs: 60_000, maxAttempts: 30, maxEntries: 1000 });
+for (let i = 0; i < 30; i++) {
+  assert.strictEqual(
+    txBurstLimiter.check(userAKey1, 10_000 + i).allowed,
+    true,
+    `Sequential tx-write #${i + 1} should not be blocked`
+  );
+}
+assert.strictEqual(txBurstLimiter.check(userAKey1, 10_050).allowed, false); // 31st blocked
+assert.strictEqual(txBurstLimiter.check(userBKey, 10_050).allowed, true); // isolated per user
+assert.strictEqual(txBurstLimiter.check(userAKey1, 70_001).allowed, true); // recovers after 60s window
+
+// Dedicated budget limiter: 10 attempts per 5 minutes per user ID + window recovery
+budgetMutationLimiter.reset();
+const budgetA = getUserRateKey("budget-write", "user-a-uuid");
+const budgetB = getUserRateKey("budget-write", "user-b-uuid");
+for (let i = 0; i < 10; i++) {
+  assert.strictEqual(
+    budgetMutationLimiter.check(budgetA, 1_000 + i * 100).allowed,
+    true,
+    `Budget attempt #${i + 1} should be allowed`
+  );
+}
+assert.strictEqual(budgetMutationLimiter.check(budgetA, 5_000).allowed, false); // 11th blocked
+assert.strictEqual(budgetMutationLimiter.check(budgetB, 5_000).allowed, true); // User B unaffected
+assert.strictEqual(budgetMutationLimiter.check(budgetA, 1_000 + 5 * 60_000 + 1).allowed, true); // oldest expired
+budgetMutationLimiter.reset();
+console.log("[PASS] User-ID key isolation, sequential tx logging & budget limiter verified");
 
 // 7. Anti-enumeration classification, UUID checks & Fail-closed Supabase env guard
 assert.strictEqual(classifyLoginFailure("email_not_confirmed", "Email not confirmed"), "EMAIL_NOT_CONFIRMED");

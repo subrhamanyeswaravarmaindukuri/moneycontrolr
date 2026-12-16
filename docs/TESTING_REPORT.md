@@ -53,7 +53,19 @@
 
 ---
 
-## 5. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
+## 5. `DEC-003` Step A Local Verification (`2026-12-16`)
+
+| Check / Command | Outcome | Observed Details |
+| :--- | :--- | :--- |
+| `npm test` | **PASS** (exit code `0`) | All 7 suites passed (`tests/auth.test.ts` includes new `resolveClientIpFromHeaders` precedence/spoofing/whitespace/multi-IP assertions, `getUserRateKey` user isolation, sequential `tx-write` burst tests, and `budgetMutationLimiter` threshold + 5-min window recovery tests). |
+| `npx tsc --noEmit` | **PASS** (exit code `0`) | Completed cleanly with zero TypeScript diagnostics across `src/`. |
+| `npm run build` (Full Filesystem) | **PASS** (exit code `0`) | Compiled cleanly (`19.2s`), passed Next.js lint & type checks, generated all `19/19` static pages and all dynamic server routes (`First Load JS shared: 103 kB`, `Middleware: 95 kB`). |
+
+*Note: Zero DB changes, commits, pushes, or deployments occurred; **Step B** (shared cross-instance store) remains deferred.*
+
+---
+
+## 6. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
 
 - `npm run lint` — Not run in this session (historically prompts interactively without a committed ESLint config).
 - **Live Staging Auth & Cross-User RLS Verification** — Two-account authorization testing (`User A` vs `User B` on budgets, transactions, categories, `recurring_expenses`) and `signup` already-confirmed anti-enumeration behavior have not been run against a live/staging Supabase instance.

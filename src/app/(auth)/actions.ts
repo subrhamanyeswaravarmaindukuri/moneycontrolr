@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MoneySource } from "@/types/database.types";
-import { createRateLimiter } from "@/lib/security/rate-limit";
+import { budgetMutationLimiter, createRateLimiter, getUserRateKey } from "@/lib/security/rate-limit";
 import { getClientIpRateKey, getRequestHostHeaders } from "@/lib/security/request-meta";
 import { hasConfiguredSupabaseEnv } from "@/lib/security/supabase-config";
 import {
@@ -870,6 +870,11 @@ export async function saveOnboardingBudget(
 
     if (!user || !user.email_confirmed_at) {
       return { error: "Please verify your email address before setting up your budget." };
+    }
+
+    const budgetLimit = budgetMutationLimiter.check(getUserRateKey("budget-write", user.id));
+    if (!budgetLimit.allowed) {
+      return { error: "Too many budget update requests. Please wait a few minutes and try again." };
     }
 
     const { startDate, endDate } = getCurrentMonthBoundsYMD();

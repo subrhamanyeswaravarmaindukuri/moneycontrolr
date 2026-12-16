@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { hasConfiguredSupabaseEnv } from "@/lib/security/supabase-config";
 import { isValidUuid } from "@/lib/security/auth-validation";
-import { createRateLimiter } from "@/lib/security/rate-limit";
-import { getClientIpRateKey } from "@/lib/security/request-meta";
+import { createRateLimiter, getUserRateKey } from "@/lib/security/rate-limit";
 import { toPaise, toRupees } from "@/lib/calculations/finance";
 import { validateTransactionDateYMD, getTodayYMD } from "@/lib/date";
 import { PaymentSource, TransactionType, Category, Transaction, RecurringExpense } from "@/types/database.types";
@@ -28,6 +27,18 @@ const VALID_PAYMENT_SOURCES = new Set<PaymentSource>([
 const txMutationLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   maxAttempts: 30,
+  maxEntries: 1000,
+});
+
+const categoryMutationLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 20,
+  maxEntries: 1000,
+});
+
+const recurringMutationLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 20,
   maxEntries: 1000,
 });
 
@@ -164,7 +175,7 @@ export async function createTransaction(
       return { error: "Please verify your email before recording transactions." };
     }
 
-    const rateKey = await getClientIpRateKey("tx-write", user.id);
+    const rateKey = getUserRateKey("tx-write", user.id);
     const limit = txMutationLimiter.check(rateKey);
     if (!limit.allowed) {
       return { error: "Too many transaction requests. Please wait a moment and try again." };
@@ -243,7 +254,7 @@ export async function updateTransaction(
       return { error: "Unauthorized." };
     }
 
-    const rateKey = await getClientIpRateKey("tx-write", user.id);
+    const rateKey = getUserRateKey("tx-write", user.id);
     if (!txMutationLimiter.check(rateKey).allowed) {
       return { error: "Too many requests. Please wait a moment and try again." };
     }
@@ -312,7 +323,7 @@ export async function deleteTransaction(transactionId: string): Promise<Transact
       return { error: "Unauthorized." };
     }
 
-    const rateKey = await getClientIpRateKey("tx-write", user.id);
+    const rateKey = getUserRateKey("tx-write", user.id);
     if (!txMutationLimiter.check(rateKey).allowed) {
       return { error: "Too many requests. Please wait a moment and try again." };
     }
@@ -395,6 +406,11 @@ export async function createCustomCategory(
 
     if (!user || !user.email_confirmed_at) {
       return { error: "You must be logged in with a verified email to create categories." };
+    }
+
+    const catLimit = categoryMutationLimiter.check(getUserRateKey("category-write", user.id));
+    if (!catLimit.allowed) {
+      return { error: "Too many category requests. Please wait a few minutes and try again." };
     }
 
     const nameRaw = formData.get("name") as string | null;
@@ -482,6 +498,11 @@ export async function deleteCustomCategory(
 
     if (!user || !user.email_confirmed_at) {
       return { error: "You must be logged in with a verified email." };
+    }
+
+    const catLimit = categoryMutationLimiter.check(getUserRateKey("category-write", user.id));
+    if (!catLimit.allowed) {
+      return { error: "Too many category requests. Please wait a few minutes and try again." };
     }
 
     // Verify category exists and belongs to the user
@@ -596,6 +617,11 @@ export async function createRecurringExpense(
       return { error: "You must be logged in with a verified email." };
     }
 
+    const recLimit = recurringMutationLimiter.check(getUserRateKey("recurring-write", user.id));
+    if (!recLimit.allowed) {
+      return { error: "Too many recurring expense requests. Please wait a few minutes and try again." };
+    }
+
     const nameRaw = formData.get("name") as string | null;
     const amountRaw = formData.get("amount") as string | null;
     const categoryIdRaw = formData.get("categoryId") as string | null;
@@ -704,6 +730,11 @@ export async function deleteRecurringExpense(
       return { error: "You must be logged in with a verified email." };
     }
 
+    const recLimit = recurringMutationLimiter.check(getUserRateKey("recurring-write", user.id));
+    if (!recLimit.allowed) {
+      return { error: "Too many recurring expense requests. Please wait a few minutes and try again." };
+    }
+
     const { data: deletedRec, error: deleteError } = await (supabase.from("recurring_expenses") as any)
       .delete()
       .eq("id", recurringId.trim())
@@ -748,6 +779,11 @@ export async function logRecurringExpenseAsTransaction(
 
     if (!user || !user.email_confirmed_at) {
       return { error: "You must be logged in with a verified email." };
+    }
+
+    const txLimit = txMutationLimiter.check(getUserRateKey("tx-write", user.id));
+    if (!txLimit.allowed) {
+      return { error: "Too many transaction requests. Please wait a moment and try again." };
     }
 
     const { data: recData, error: fetchError } = await (supabase.from("recurring_expenses") as any)

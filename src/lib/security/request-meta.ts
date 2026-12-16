@@ -1,5 +1,11 @@
 import { headers } from "next/headers";
-import { hashRateLimitKey } from "./rate-limit";
+import {
+  hashRateLimitKey,
+  resolveClientIpFromHeaders,
+  type HeaderSource,
+} from "./rate-limit";
+
+export { resolveClientIpFromHeaders, type HeaderSource };
 
 /**
  * Derives a hashed rate-limit key from the request's client IP headers and a scope prefix.
@@ -8,9 +14,7 @@ export async function getClientIpRateKey(scope: string, extra?: string): Promise
   let ip = "unknown";
   try {
     const headerList = await headers();
-    const forwardedFor = headerList.get("x-forwarded-for");
-    const realIp = headerList.get("x-real-ip");
-    ip = forwardedFor?.split(",")[0]?.trim() || realIp?.trim() || "unknown";
+    ip = resolveClientIpFromHeaders(headerList);
   } catch {
     ip = "unknown";
   }

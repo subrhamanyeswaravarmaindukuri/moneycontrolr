@@ -22,6 +22,57 @@ export function hashRateLimitKey(raw: string): string {
 }
 
 /**
+ * Builds a stable, privacy-safe rate-limit key scoped strictly to an authenticated user ID.
+ */
+export function getUserRateKey(scope: string, userId: string): string {
+  return `${scope}:${hashRateLimitKey(userId.trim())}`;
+}
+
+export type HeaderSource =
+  | Pick<Headers, "get">
+  | Record<string, string | null | undefined>;
+
+function readHeader(source: HeaderSource, name: string): string | null {
+  if (typeof (source as Pick<Headers, "get">).get === "function") {
+    return (source as Pick<Headers, "get">).get(name);
+  }
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(source as Record<string, string | null | undefined>)) {
+    if (key.toLowerCase() === target) {
+      return value ?? null;
+    }
+  }
+  return null;
+}
+
+function extractFirstIp(raw: string | null): string | null {
+  if (!raw) return null;
+  for (const part of raw.split(",")) {
+    const candidate = part.trim();
+    if (candidate.length > 0) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves the client IP using edge-trusted precedence:
+ * 1. x-vercel-forwarded-for (Vercel Edge)
+ * 2. x-real-ip
+ * 3. x-forwarded-for (fallback for non-Vercel/local proxy setups)
+ * 4. "unknown"
+ */
+export function resolveClientIpFromHeaders(source: HeaderSource): string {
+  return (
+    extractFirstIp(readHeader(source, "x-vercel-forwarded-for")) ??
+    extractFirstIp(readHeader(source, "x-real-ip")) ??
+    extractFirstIp(readHeader(source, "x-forwarded-for")) ??
+    "unknown"
+  );
+}
+
+/**
  * In-memory sliding-window rate limiter for single-instance/warm server actions.
  * Works as an application defense-in-depth layer alongside Supabase Auth rate controls.
  */
@@ -96,4 +147,13 @@ export function createRateLimiter({
     },
   };
 }
+
+/**
+ * Shared user-ID-scoped limiter for budget setup and monthly cycle rollover mutations.
+ */
+export const budgetMutationLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 10,
+  maxEntries: 1000,
+});
 

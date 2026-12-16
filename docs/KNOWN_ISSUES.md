@@ -21,12 +21,11 @@
 - **Status:** Forward-only migration created locally (`PUBLIC`/`anon` privileges revoked, `authenticated` CRUD-only, `TO authenticated` RLS with `UPDATE WITH CHECK`, `VOLATILE SECURITY DEFINER` integrity triggers on `recurring_expenses` and `categories`). Remains **Pending Manual Execution in Supabase** (`Not Applied to Production`).
 - **Related Follow-up (`DEC-006`, Unapproved):** Same temporal `UPDATE OF type, user_id` guard on `public.categories` for `public.transactions` remains out of `DEC-001` scope until `public.transactions` is audited via read-only SQL.
 
-### `KI-03` [MEDIUM — Rate Limiting & Proxy Trust] Per-Instance Memory Limiter, `X-Forwarded-For` Precedence, and Missing Action Limiters
-- **Location:** `src/lib/security/rate-limit.ts` (line 34), `src/lib/security/request-meta.ts` (lines 11–13), `src/app/transactions/actions.ts` (`createCustomCategory`, `deleteCustomCategory`, `createRecurringExpense`, `deleteRecurringExpense`, `logRecurringExpenseAsTransaction`), `src/app/(auth)/actions.ts` (`saveOnboardingBudget`), `src/app/dashboard/actions.ts` (`startNewMonthFromPrevious`).
-- **Root Cause:**
-  1. `rate-limit.ts` uses an in-memory `Map`, which does not share state across Vercel Serverless instances and resets on cold starts.
-  2. `getClientIpRateKey()` prioritizes `x-forwarded-for` before checking Vercel-set headers such as `x-vercel-forwarded-for` / `x-real-ip`.
-  3. Several state-mutating Server Actions (`createCustomCategory`, `deleteCustomCategory`, `createRecurringExpense`, `deleteRecurringExpense`, `logRecurringExpenseAsTransaction`, `saveOnboardingBudget`, `startNewMonthFromPrevious`) do not enforce a rate limiter.
+### `KI-03` [PARTIALLY RESOLVED Locally — `DEC-003` Step A; Step B Deferred] In-Memory Limiter Remains Per-Instance
+- **Location:** `src/lib/security/rate-limit.ts`, `src/lib/security/request-meta.ts`, `src/app/transactions/actions.ts`, `src/app/(auth)/actions.ts`, `src/app/dashboard/actions.ts`
+- **Status Update (`DEC-003` Step A — Local):**
+  1. **Resolved locally:** Proxy IP extraction (`resolveClientIpFromHeaders`) now prefers `x-vercel-forwarded-for` -> `x-real-ip` -> `x-forwarded-for`; `tx-write` uses user-ID-only keys (`30/60s`) shared with `logRecurringExpenseAsTransaction`; dedicated user-ID-only limiters now guard category (`20/5m`), recurring (`20/5m`), and budget (`10/5m`) actions.
+  2. **Remaining limitation (Step B Deferred):** `rate-limit.ts` remains an in-memory `Map` (not shared across Vercel Serverless instances / resets on cold starts); live Vercel edge header forwarding also requires post-deploy verification. Not yet committed, pushed, or deployed.
 
 ### `KI-04` [PARTIALLY RESOLVED Locally — `DEC-004`] TypeScript `TS6053` Fixed; External `buffer` Sandbox `EPERM` & ESLint Prompt Remain
 - **Location:** `tsconfig.json` & local dependency resolution (`./node_modules/buffer` is absent, while stray `C:\Users\ippvl\node_modules` exists 4 levels above the workspace)
