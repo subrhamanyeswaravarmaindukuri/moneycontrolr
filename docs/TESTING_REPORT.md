@@ -40,7 +40,20 @@
 
 ---
 
-## 4. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
+## 4. `DEC-004` Local Verification (`2026-12-15`)
+
+| Check / Command | Outcome | Observed Details |
+| :--- | :--- | :--- |
+| `npx tsc --noEmit` (Plain) | **PASS** (exit code `0`) | Completed cleanly with zero errors after adding `"typeRoots": ["./node_modules/@types"]` to `tsconfig.json` `compilerOptions`. |
+| `npm test` | **PASS** (exit code `0`) | All 7 suites passed (`finance.test.ts` 34/34, `analytics`, `csv`, `auth`, `seo`, `categories-and-recurring`, `theme`). |
+| `npm run build` (Sandboxed) | **FAIL** (exit code `1`) | Still fails inside sandbox due to external parent-directory `C:\Users\ippvl\node_modules\buffer\index.js` `EPERM: operation not permitted`. |
+| `npm run build` (Full Filesystem) | **PASS** (exit code `0`) | Compiled cleanly (`14.3s`), passed Next.js type & lint checks, generated all `19/19` static pages and all dynamic routes (`First Load JS shared: 103 kB`, `Middleware: 95 kB`). |
+
+*Note: No ESLint configuration was added under `DEC-004`, and no commit, push, or deployment has occurred.*
+
+---
+
+## 5. Checks Not Executed in This Phase (Pending Next Approvals / Staging Phase)
 
 - `npm run lint` — Not run in this session (historically prompts interactively without a committed ESLint config).
 - **Live Staging Auth & Cross-User RLS Verification** — Two-account authorization testing (`User A` vs `User B` on budgets, transactions, categories, `recurring_expenses`) and `signup` already-confirmed anti-enumeration behavior have not been run against a live/staging Supabase instance.

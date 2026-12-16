@@ -28,12 +28,12 @@
   2. `getClientIpRateKey()` prioritizes `x-forwarded-for` before checking Vercel-set headers such as `x-vercel-forwarded-for` / `x-real-ip`.
   3. Several state-mutating Server Actions (`createCustomCategory`, `deleteCustomCategory`, `createRecurringExpense`, `deleteRecurringExpense`, `logRecurringExpenseAsTransaction`, `saveOnboardingBudget`, `startNewMonthFromPrevious`) do not enforce a rate limiter.
 
-### `KI-04` [MEDIUM — TypeScript Build / Tooling Hygiene] Parent-Directory `C:\Users\ippvl\node_modules` Causes `tsc` (`TS6053`) & Local Sandbox `npm run build` (`EPERM` on `buffer`) Failures
+### `KI-04` [PARTIALLY RESOLVED Locally — `DEC-004`] TypeScript `TS6053` Fixed; External `buffer` Sandbox `EPERM` & ESLint Prompt Remain
 - **Location:** `tsconfig.json` & local dependency resolution (`./node_modules/buffer` is absent, while stray `C:\Users\ippvl\node_modules` exists 4 levels above the workspace)
-- **Root Cause:**
-  1. Without `typeRoots` pinned to `./node_modules/@types`, `tsc` walks up parent directories and attempts to resolve `C:/Users/ippvl/node_modules/@types/{draco3d,offscreencanvas,react-reconciler,stats.js,three,webxr}/index.d.ts`, producing `TS6053` errors (exit code 1). Running with `--typeRoots ./node_modules/@types` exits cleanly with code 0.
-  2. During `npm run build`, `@supabase/storage-js/dist/index.mjs` (imported via `@supabase/supabase-js` -> `src/lib/supabase/client.ts`) resolves `buffer`, which is not in `./node_modules` (`Test-Path node_modules/buffer` is `False`). Webpack walks up to `../../../../node_modules/buffer/index.js` (`C:\Users\ippvl\node_modules\buffer\index.js`) outside the workspace and hits `EPERM: operation not permitted` in the sandbox.
-- **Related Tooling Note:** `npm run lint` (`next lint`) previously prompted interactively for ESLint configuration because no ESLint config file exists in the repository.
+- **Status Update (`DEC-004`):**
+  1. **Resolved locally (`tsconfig.json`):** Added `"typeRoots": ["./node_modules/@types"]` to `compilerOptions` (no ESLint configuration added). Plain `npx tsc --noEmit` now passes cleanly (`exit code 0`). Not yet committed, pushed, or deployed.
+  2. **Remaining sandbox build issue:** Because `./node_modules/buffer` is absent (`Test-Path node_modules/buffer` is `False`), `@supabase/storage-js/dist/index.mjs` resolves `buffer` up to external parent `C:\Users\ippvl\node_modules\buffer\index.js`, so **sandboxed** `npm run build` still fails with `EPERM: operation not permitted` (full-filesystem `npm run build` passes cleanly with `19/19` static pages).
+  3. **Related Tooling Note:** No ESLint configuration was added in `DEC-004`; `npm run lint` (`next lint`) still prompts interactively without an ESLint config file.
 
 ### `KI-05` [RESOLVED Locally — `DEC-001`] `deleteRecurringExpense` Lacks Row-Count Verification
 - **Location:** `src/app/transactions/actions.ts` (`deleteRecurringExpense`, lines 707–718)

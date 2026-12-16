@@ -129,16 +129,16 @@ Historical ADRs (`ADR 0001` through `ADR 0017`) remain preserved untouched in `d
 8. **Why this improvement is necessary:** Ensures standard `npx tsc --noEmit` and CI checks pass reliably regardless of sibling/parent directories on developer machines.
 9. **Alternatives considered:** Leaving `tsconfig.json` untouched and remembering `--typeRoots` manually (rejected as error-prone for automated verification).
 10. **Why the selected approach is better:** Clean 1-line config pin with zero runtime impact and deterministic TypeScript resolution.
-11. **Files affected:** `tsconfig.json` (and `.eslintrc.json` / `eslint.config.*` only if lint setup is separately approved).
+11. **Files affected:** `tsconfig.json` only (no ESLint configuration file was added under this decision).
 12. **Database impact, if any:** None.
 13. **Existing-user impact:** Zero impact on production behavior or users.
 14. **Security impact:** Enables reliable automated static checks cleanly.
 15. **Performance impact:** Slightly faster TypeScript type resolution (skips scanning parent `node_modules`).
 16. **Backward compatibility:** 100% compatible with Next.js 15 / Vercel builds.
-17. **Testing required:** Run `npx tsc --noEmit`, `npm test`, and `npm run build` after change.
-18. **Rollback procedure:** Remove `"typeRoots"` line from `tsconfig.json`.
-19. **Approval status:** Pending User Approval
-20. **Final implementation status:** Proposed
+17. **Testing required:** Ran plain `npx tsc --noEmit` (`exit code 0`), `npm test` (all 7 suites passed), sandboxed `npm run build` (`exit code 1` on external parent `C:\Users\ippvl\node_modules\buffer\index.js` `EPERM`), and full-filesystem `npm run build` (`exit code 0`, `19/19` static pages, Next.js type & lint checks passed).
+18. **Rollback procedure:** Remove `"typeRoots": ["./node_modules/@types"],` line from `tsconfig.json`.
+19. **Approval status:** Approved by user (`tsconfig.json` `typeRoots` fix only) on 2026-12-15
+20. **Final implementation status:** Implemented & Verified Locally (not committed, pushed, or deployed; no ESLint config added)
 
 ---
 
